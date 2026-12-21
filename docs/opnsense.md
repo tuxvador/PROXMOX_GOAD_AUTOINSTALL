@@ -1,28 +1,133 @@
 # OPNsense
 
+The firewall VM is built without any clicks: `./install.sh opnsense` (also part of `base`) takes OPNsense's
+ready-made disk image, writes a complete configuration for it, and has OPNsense import that configuration at its
+first boot.
+
+- [How it is built](#how-it-is-built)
+- [The generated configuration](#the-generated-configuration)
+- [Firewall rules](#firewall-rules)
+- [Access](#access)
+- [Change something](#change-something)
+- [When it fails](#when-it-fails)
+
+## The files
+
+| File | Role |
+|---|---|
+| `lib/opnsense.sh` | runs everything: download, VM, import, swap, VPN profile |
+| `lib/opnsense-config.py` | prints a complete OPNsense `config.xml` |
+| `lib/opnsense-import.py` | answers OPNsense's questions on the serial console at first boot |
+| `lib/vpn.md.in` | text of `vpn.md`, the guide for connecting |
+| `goad.conf` | the settings: `FW_*`, networks, VLANs, VPN port, `LAB_INTERNET` |
+| `/root/.goad-lab/secrets.env` | generated once: OPNsense password, WireGuard keys |
+
+`network` and `user` must run first: they create the bridges and the Proxmox pool the VM needs.
+
 ## How it is built
 
-1. The "nano" image is a ready-made disk, not an installer ISO. It becomes the VM's disk and grows to `FW_DISK`.
-2. `lib/opnsense-config.py` writes a complete `config.xml` from `goad.conf` and the generated secrets.
-3. That file goes on a small CD. At its first boot OPNsense offers a configuration importer.
-   `lib/opnsense-import.py` answers it over the serial console.
-4. The CD holds keys, so it is deleted right after the import.
-5. A swap file as large as the RAM is created and enabled in OPNsense's settings.
+```
+goad.conf + secrets.env
+        |  opnsense-config.py
+        v
+   config.xml --> small CD --+
+                             +--> VM 900, first boot --> importer --> configured OPNsense --> swap
+OPNsense nano image --> disk-+         ^
+                                       |  opnsense-import.py types the answers
+```
 
-The image stays in Proxmox's ISO folder. Proxmox lists `.img` files there next to ISOs.
+### 1. Look for an existing VM
 
-## What is configured
+If VM 900 exists and carries the `goad-lab` tag, the script does not build it again: it starts it if needed, checks
+the swap, writes the VPN files again and stops there. If the VM exists without that tag, it is not ours, and the script refuses to touch it.
 
-| Function | Setting |
+### 2. Get the image
+
+`OPNsense-<version>-nano-amd64.img.bz2` is downloaded from `FW_MIRROR`, compared with the SHA-256 in `goad.conf`, and
+unpacked in Proxmox's ISO folder. Later builds reuse it.
+
+The *nano* image is a disk with OPNsense already installed, not an installer ISO, so no installer has to be
+automated. Proxmox lists `.img` files next to ISOs, but this one is copied to the VM's disk, not booted as a CD.
+
+### 3. Write the configuration
+
+`opnsense-config.py` gets the settings, the secrets and the SSH public key as environment variables and prints the
+XML. `opnsense.sh` checks that it is valid XML and puts it on a CD image as `/conf/config.xml`, the path the importer
+looks for.
+
+### 4. Create the VM
+
+| Part | Value | Why |
+|---|---|---|
+| Disk | copy of the image, enlarged to `FW_DISK` | OPNsense grows its file system at first boot |
+| Memory | `FW_RAM`, no ballooning | a firewall needs a fixed amount |
+| Network cards | WAN, management, lab trunk, in this order | they become `vtnet0`, `vtnet1`, `vtnet2`, the names used in `config.xml` |
+| Serial port | a socket on Proxmox | the import script and `qm terminal` use it |
+| CD | the configuration | removed after the import |
+| Start with Proxmox | no | the lab is started by hand |
+
+### 5. Import at first boot
+
+OPNsense offers a *configuration importer* for a few seconds while it boots. `opnsense-import.py` is connected to the
+serial console (`/var/run/qemu-server/900.serial0`) and acts as a person would:
+
+| Waits for | At most | Then |
+|---|---|---|
+| `start the configuration importer:` | 180 s | presses Enter |
+| `leave blank to exit:` | 60 s | types `cd0`, the CD drive |
+| `Starting import` | 30 s | goes on waiting |
+| `login:` | 420 s | OPNsense is up, with our settings |
+
+If a text does not appear in time, the script stops and prints the end of the console output.
+
+### 6. Clean up and check
+
+The CD is detached from the VM and deleted, because it holds the VPN keys and the password hash. The script then waits until
+SSH answers with the generated key, which shows that the import worked, and prints the OPNsense version.
+
+### 7. Add swap
+
+OPNsense's own swap option always creates a 2 GB file, but uses a file that is already there. So the script:
+
+1. creates `/usr/swap0` with the size of the RAM,
+2. switches the option on in OPNsense's settings, so the swap is used again after every restart,
+3. enables the swap at once, without a restart.
+
+### 8. Write the VPN profile and guide
+
+`/root/.goad-lab/goad-vpn.conf` is created for your computer, with Proxmox's own address as the endpoint. Proxmox
+forwards the VPN port to OPNsense. `./install.sh vpn` prints the profile.
+
+`vpn.md`, in the project folder, explains how to connect. It is made from `lib/vpn.md.in` with this lab's addresses and
+holds no keys. Both files are written again each time the step runs, also when the VM already exists.
+
+## The generated configuration
+
+| Section of `config.xml` | Content |
 |---|---|
-| Interfaces | `vtnet0` WAN, `vtnet1` management, `vtnet2` with VLANs 10 (lab) and 20 (attack) |
-| DNS | Unbound, on every internal network |
-| DHCP | Dnsmasq, lab and attack networks, `.100` to `.200` |
-| NAT | automatic, towards the WAN |
-| VPN | WireGuard, one peer (`attacker`) |
-| SSH | management network only, with the generated key, no password |
+| `system` | name `goad-fw`, `root` with a hashed password and the SSH key, web page over HTTPS, SSH on management only with the key only, console on screen and serial, hardware offloading off (it causes trouble with virtual network cards) |
+| `interfaces` | see the next table |
+| `vlans` | `LAB_VLAN` and `ATTACK_VLAN` on `vtnet2` |
+| `Gateways` | Proxmox (`WAN_HOST_IP`) as the way out |
+| `unbound` | DNS for the internal networks |
+| `dnsmasq` | DHCP for lab and attack, `.100` to `.200`. Its own DNS is moved to port 53053 to leave 53 to Unbound |
+| `nat` | automatic, towards the WAN |
+| `wireguard` | instance `goad`, one client (`attacker`) |
+| `Firewall` | the rules below |
 
-## Rules, in order
+| Name in OPNsense | Name in `config.xml` | Card | Default address |
+|---|---|---|---|
+| WAN | `wan` | `vtnet0` | 10.0.0.2/30 |
+| MGMT | `lan` | `vtnet1` | 192.168.2.2/24 |
+| LAB | `opt1` | `vlan0.10` on `vtnet2` | 192.168.10.1/24 |
+| ATTACK | `opt2` | `vlan0.20` on `vtnet2` | 192.168.20.1/24 |
+| WireGuard | `wireguard` | created by the VPN | 10.99.0.1/24 |
+
+There is no IPv6 in the lab.
+
+## Firewall rules
+
+OPNsense reads them from top to bottom and the first match decides. What no rule allows is blocked.
 
 | Interface | Rule |
 |---|---|
@@ -34,6 +139,10 @@ The image stays in Proxmox's ISO folder. Proxmox lists `.img` files there next t
 | Lab, Attack | block the rest of OPNsense and every private range |
 | Lab, Attack | allow the internet (lab: only if `LAB_INTERNET=yes`) |
 
+The order matters: private ranges are blocked *before* the internet is allowed, so the lab cannot reach your home
+network. Proxmox blocks the same ranges a second time, in case OPNsense itself is taken over (see
+[architecture.md](architecture.md)).
+
 ## Access
 
 - Web page: `https://192.168.2.2` over the VPN, user `root`. The password is `FW_PASSWORD` in
@@ -41,11 +150,52 @@ The image stays in Proxmox's ISO folder. Proxmox lists `.img` files there next t
 - SSH, from Proxmox: `ssh -i /root/.goad-lab/id_ed25519 root@192.168.2.2`
 - Console: `qm terminal 900` (leave with Ctrl+O).
 
-## Cut the lab's internet access after the install
+## Change something
 
-In the web page, open the firewall rules, disable `Lab: internet` and apply.
+**In the web page:** changes stay until the VM is rebuilt.
 
-## Add a VPN client
+**In the project:** the configuration is imported only once, at the first boot. After changing `goad.conf` or
+`lib/opnsense-config.py`, rebuild the VM. This loses changes made in the web page and cuts the lab's network meanwhile:
 
-Create a key pair (`wg genkey | tee key | wg pubkey`), add a peer in the WireGuard page with the next address
-(`10.99.0.3/32`), and select it in the `goad` instance. Copy the first profile and change its key and address.
+```bash
+qm stop 900; qm destroy 900
+./install.sh opnsense
+```
+
+The password and VPN keys are kept, so your VPN profile stays valid unless you changed the VPN or network settings. For
+new bridges or VLANs, run `./install.sh network` first.
+
+To see the configuration without building anything, run this on Proxmox from the project folder. The output holds
+**secret keys**:
+
+```bash
+( set -a; . ./goad.conf; [ ! -f goad.local.conf ] || . ./goad.local.conf; . /root/.goad-lab/secrets.env
+  SSH_PUBKEY=$(cat /root/.goad-lab/id_ed25519.pub); python3 lib/opnsense-config.py )
+```
+
+**Add a firewall rule:** add a `rule(...)` line in `opnsense-config.py`, at the right place in the order:
+
+```python
+#    interface  action  from   to     description        protocol   port
+rule("opt1",    "pass", "opt1", "any", "Lab: web only", "TCP",     "443")
+```
+
+**Newer OPNsense:** change `FW_VERSION` and `FW_SHA256` (published next to the image, for the `.img.bz2` file). Check
+the import: a new version may word its console questions differently.
+
+**Cut the lab's internet access after the install:** in the web page, open the firewall rules, disable `Lab: internet`
+and apply.
+
+**Add a VPN client:** create a key pair (`wg genkey | tee key | wg pubkey`), add a peer in the WireGuard page with the
+next address (`10.99.0.3/32`), and select it in the `goad` instance. Copy the first profile and change its key and address.
+
+## When it fails
+
+| Message | Meaning |
+|---|---|
+| `checksum mismatch` | broken download, or `FW_SHA256` does not belong to `FW_VERSION` |
+| `console: no '...' after ... s` | the import stopped at that question. The console output below it shows why |
+| `timed out waiting for SSH on OPNsense` | OPNsense started without our settings, or the management network is wrong. Look with `qm terminal 900` |
+| `VM 900 exists and is not part of the lab` | choose another `FW_VMID` |
+
+After a failed first boot, remove the VM and run the step again: the import only happens on a new disk.

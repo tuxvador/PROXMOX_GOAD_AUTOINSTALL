@@ -2,7 +2,7 @@
 # GOAD on Proxmox, behind OPNsense. Run as root on the Proxmox host. Every step can be run again.
 cd "$(dirname "$0")" || exit 1
 usage() { cat <<'EOF'
-Usage: ./install.sh <step>
+Usage: ./install.sh <step> [--background]
   base         network + user + opnsense + provisioner (no Windows, about 10 minutes)
   network      bridges and isolation rules
   user         Proxmox pool, role and user for GOAD
@@ -12,13 +12,20 @@ Usage: ./install.sh <step>
   lab          the five GOAD servers (long)
   all          base, then templates, then lab
   swap         Windows page files as large as each server's RAM (done by "lab" too)
+  status       what exists, and the progress of a step started with --background
   check        GOAD's own dependency check
   shell        GOAD's console (status, start, stop, snapshot, reset, provision_lab...)
   vpn          print the WireGuard profile for your attack machine
   destroy      remove everything the installer created
+
+--background (base, templates, lab, all, swap): the step goes on after you log out.
 EOF
 }
 set -e
+args=(); background=no
+for a in "$@"; do if [ "$a" = --background ]; then background=yes; else args+=("$a"); fi; done
+set -- "${args[@]}"
+[ "$background" = no ] || exec lib/background.sh "$@"
 case "${1:-}" in
 network)     lib/network.sh up;;
 user)        lib/pve-user.sh;;
@@ -29,6 +36,7 @@ templates)   lib/templates.sh "${@:2}";;
 lab)         lib/lab.sh install;;
 all)         "./$(basename "$0")" base; lib/templates.sh; lib/lab.sh install;;
 check|shell|swap) lib/lab.sh "$1";;
+status)      lib/status.sh "${@:2}";;
 vpn)         cat /root/.goad-lab/goad-vpn.conf;;
 destroy)     lib/destroy.sh "${@:2}";;
 *)           usage; exit 1;;

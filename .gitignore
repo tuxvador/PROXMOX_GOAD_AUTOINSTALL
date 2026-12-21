@@ -9,3 +9,4 @@
 .terraform/
 goad.local.conf
 docs/local/
+/vpn.md

@@ -8,7 +8,7 @@
 | `network` | `/usr/local/sbin/goad-lab-firewall`: chains `GOAD_FWD`, `GOAD_IN`, `GOAD_DNAT`, `GOAD_SNAT` (IPv4), `GOAD6` (IPv6) | yes |
 | `network` | turns on IP forwarding while the bridges are up | no, a restart resets it |
 | `user` | pool `GOAD`, role `GOADProv`, user `goad@pve`, access rules | yes |
-| `opnsense` | VM 900, `/root/.goad-lab` (secrets) | yes |
+| `opnsense` | VM 900, `/root/.goad-lab` (secrets), `vpn.md` in the project folder | yes |
 | `opnsense` | `OPNsense-*-nano-amd64.img` in the ISO folder | no |
 | `provisioner` | container 901 | yes |
 | `provisioner` | Debian template, if missing | no |

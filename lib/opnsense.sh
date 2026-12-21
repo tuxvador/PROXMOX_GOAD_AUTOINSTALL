@@ -25,11 +25,30 @@ swapinfo -m
 FW
 }
 
+# The VPN profile (secret) and vpn.md, the guide with this lab's addresses (no keys in it).
+vpn_files() {
+    local host v args=(); host=$(ip -4 -o addr show "$UPLINK" | awk '{print $4; exit}' | cut -d/ -f1)
+    cat > "$STATE/goad-vpn.conf" <<EOF
+[Interface]
+PrivateKey = $VPN_WG_KEY
+Address = $VPN_NET.2/32
+
+[Peer]
+PublicKey = $FW_WG_PUB
+Endpoint = $host:$VPN_PORT
+AllowedIPs = $VPN_NET.1/32, $LAB_NET.0/24, $ATTACK_NET.0/24, $MGMT_NET.0/24
+PersistentKeepalive = 25
+EOF
+    chmod 600 "$STATE/goad-vpn.conf"
+    for v in LAB_NET ATTACK_NET MGMT_NET VPN_NET VPN_PORT FW_VMID PROV_IP ROOT; do args+=(-e "s|@$v@|${!v}|g"); done
+    sed "${args[@]}" -e "s|@PROXMOX@|$host|g" "$ROOT/lib/vpn.md.in" > "$ROOT/vpn.md"
+}
+
 if vm_exists "$FW_VMID"; then
     ours "$FW_VMID" || die "VM $FW_VMID exists and is not part of the lab: change FW_VMID"
     say "OPNsense VM $FW_VMID already exists, not created again (./install.sh destroy removes it)"
     qm status "$FW_VMID" | grep -q running || qm start "$FW_VMID"
-    wait_for 180 "SSH on OPNsense" on_fw true; add_swap; exit 0
+    wait_for 180 "SSH on OPNsense" on_fw true; add_swap; vpn_files; say "How to connect: $ROOT/vpn.md"; exit 0
 fi
 ct_exists "$FW_VMID" && die "container $FW_VMID exists: change FW_VMID"
 
@@ -67,16 +86,5 @@ wait_for 120 "SSH on OPNsense" on_fw true
 on_fw opnsense-version
 add_swap
 
-cat > "$STATE/goad-vpn.conf" <<EOF
-[Interface]
-PrivateKey = $VPN_WG_KEY
-Address = $VPN_NET.2/32
-
-[Peer]
-PublicKey = $FW_WG_PUB
-Endpoint = $(ip -4 -o addr show "$UPLINK" | awk '{print $4; exit}' | cut -d/ -f1):$VPN_PORT
-AllowedIPs = $VPN_NET.1/32, $LAB_NET.0/24, $ATTACK_NET.0/24, $MGMT_NET.0/24
-PersistentKeepalive = 25
-EOF
-chmod 600 "$STATE/goad-vpn.conf"
-say "OPNsense is ready. VPN profile: $STATE/goad-vpn.conf   Web page: https://$MGMT_NET.2 (root, password in $STATE/secrets.env)"
+vpn_files
+say "OPNsense is ready. How to connect: $ROOT/vpn.md   Web page: https://$MGMT_NET.2 (root, password in $STATE/secrets.env)"

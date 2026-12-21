@@ -18,5 +18,5 @@ if [ "${1:-}" != --yes ]; then read -rp "Type 'destroy' to continue: " a; [ "$a"
 done
 "$ROOT/lib/network.sh" down
 pveum user delete "$PVE_USER" 2>/dev/null || true; pveum role delete "$PVE_ROLE" 2>/dev/null || true; pveum pool delete "$POOL" 2>/dev/null || true
-rm -rf "$STATE"
+rm -rf "$STATE" "$ROOT/vpn.md"
 say "Done"

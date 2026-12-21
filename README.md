@@ -45,18 +45,16 @@ nano goad.conf            # or put your changes in goad.local.conf
 ./install.sh lab          # the five servers (long)
 ```
 
+Add `--background` to a long step to keep it running after you log out, and follow it with `./install.sh status`.
+
 Every step can be run again. `./install.sh` alone lists all steps.
 
 If the lab step stops, run `./install.sh shell`, select the instance with `use`, then `provision_lab`.
 
 ## Attack from your own machine
 
-```bash
-ssh root@<proxmox> /root/PROXMOX_GOAD_AUTOINSTALL/install.sh vpn | sudo tee /etc/wireguard/goad.conf >/dev/null
-sudo chmod 600 /etc/wireguard/goad.conf
-sudo wg-quick up goad
-ping 192.168.10.1
-```
+The `opnsense` step writes **`vpn.md`** in the project folder on Proxmox: how to connect from Linux, Windows or macOS, with
+your lab's own addresses.
 
 The VPN listens on the Proxmox host's home address only. Do not forward its port on your router.
 

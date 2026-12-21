@@ -1,16 +1,19 @@
 # Daily use
 
-## Connect
+## Long steps and progress
 
 ```bash
-ssh root@<proxmox> /root/PROXMOX_GOAD_AUTOINSTALL/install.sh vpn | sudo tee /etc/wireguard/goad.conf >/dev/null
-sudo chmod 600 /etc/wireguard/goad.conf
-sudo wg-quick up goad         # wg-quick down goad to stop
-ping 192.168.10.1
+./install.sh templates --background   # also base, lab, all and swap; one at a time
+./install.sh status                   # guests, free RAM and disk, progress. `status 40` shows more of the log
 ```
 
-`10.99.0.1` itself does not answer pings: the rules allow the networks behind it, not the VPN address.
-Only one computer at a time can use a profile.
+The step runs as the service `goad-install` and goes on after you log out. Logs are in `/root/.goad-lab/logs`, with
+the previous run kept as `<step>.log.old`.
+
+## Connect
+
+Follow `vpn.md` in the project folder on Proxmox. It is written by the `opnsense` step with your lab's own addresses, so
+it is not in the repository. `./install.sh vpn` prints the VPN profile.
 
 ## Servers
 

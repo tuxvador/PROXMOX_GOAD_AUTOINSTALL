@@ -32,6 +32,8 @@ Check: `./install.sh check`.
 ### 5. `./install.sh templates`
 Downloads the Windows Server 2019 and 2016 evaluation ISOs, the VirtIO drivers and Cloudbase-Init, then builds the two
 templates one after the other. `./install.sh templates 2019` builds only one. Each build uses 4 GB of RAM.
+To keep a failed build VM for a closer look instead of deleting it: `PACKER_ON_ERROR=abort ./install.sh templates 2019`.
+Remove it afterwards with `qm destroy <id>`: the next build refuses to start while it exists.
 To check the Packer files without downloading Windows or building: `CHECK_ONLY=yes ./install.sh templates`.
 
 ### 6. `./install.sh lab`

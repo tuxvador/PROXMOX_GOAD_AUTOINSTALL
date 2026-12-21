@@ -4,6 +4,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/goad.conf"
 [ ! -f "$ROOT/goad.local.conf" ] || . "$ROOT/goad.local.conf"
 STATE=/root/.goad-lab
+LOG_DIR=$STATE/logs
+BG_UNIT=goad-install             # service that runs a step started with --background
 NODE="$(hostname)"
 
 say()  { printf '\n[+] %s\n' "$*"; }
@@ -15,13 +17,12 @@ die()  { printf '[!] %s\n' "$*" >&2; exit 1; }
 secrets() {
     umask 077; mkdir -p "$STATE"
     [ -f "$STATE/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -C goad-lab -f "$STATE/id_ed25519"
-    if [ ! -f "$STATE/secrets.env" ]; then
-        { echo "FW_PASSWORD=$(openssl rand -hex 12)"
-          echo "PVE_PASSWORD=$(openssl rand -hex 16)"
-          local k; for k in FW VPN; do
-              local p; p=$(wg genkey); echo "${k}_WG_KEY=$p"; echo "${k}_WG_PUB=$(wg pubkey <<<"$p")"
-          done; } > "$STATE/secrets.env"
-    fi
+    local s="$STATE/secrets.env" k p; touch "$s"       # only what is missing is generated
+    grep -q '^FW_PASSWORD=' "$s"  || echo "FW_PASSWORD=$(openssl rand -hex 12)" >> "$s"
+    grep -q '^PVE_PASSWORD=' "$s" || echo "PVE_PASSWORD=$(openssl rand -hex 16)" >> "$s"
+    for k in FW VPN; do
+        grep -q "^${k}_WG_KEY=" "$s" || { p=$(wg genkey); echo "${k}_WG_KEY=$p"; echo "${k}_WG_PUB=$(wg pubkey <<<"$p")"; } >> "$s"
+    done
     . "$STATE/secrets.env"; umask 022
 }
 

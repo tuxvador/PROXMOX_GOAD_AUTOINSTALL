@@ -8,6 +8,9 @@
 | `console: no '...' after ... s` | the import failed. Remove the VM (`qm stop 900; qm destroy 900`) and run `./install.sh opnsense`. `qm terminal 900` shows the boot |
 | The container has no internet | OPNsense must run first: `qm status 900` |
 | The `provisioner` step waits a long time | galaxy.ansible.com is often slow. The step retries and can be run again |
+| `curl: (22) ... error: 404` | the address moved: see [downloads.md](downloads.md) |
+| `Script exited with non-zero exit status: 1` after `cloudbase-init-p2.ps1` | Sysprep shut Windows down during the script. `templates` now adds `/quit` to GOAD's Sysprep command, so Packer shuts the VM down itself. If you see it, check that `lib/templates.sh` still finds that command after a GOAD update |
+| `... is left from a failed ... build` | a VM kept by `PACKER_ON_ERROR=abort`: `qm destroy <id>`, then run `templates` again |
 | `Windows templates missing` | run `./install.sh templates` before `lab` |
 | `over GOAD_RAM_MAX` | lower the `GOAD_RAM_*` sizes, or raise the limit if the host has the RAM |
 | GOAD stops during Ansible | common on small hosts. `./install.sh shell`, `use <instance>`, `provision_lab` |
@@ -15,4 +18,4 @@
 | VPN connects but nothing answers | ping `192.168.10.1`, not `10.99.0.1`. Check that your computer has no other route to the same networks |
 | Windows evaluation expired | the ISOs are 180-day evaluations: rebuild the lab, or run `slmgr /rearm` on the server |
 
-Logs: GOAD's output in the container, `journalctl` on Proxmox, the firewall's live log in OPNsense's web page.
+Logs: `./install.sh status` for steps started with `--background`, GOAD's output in the container, `journalctl` on Proxmox, the firewall's live log in OPNsense's web page.

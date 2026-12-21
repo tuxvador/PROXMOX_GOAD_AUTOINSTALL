@@ -23,8 +23,9 @@ fi
 wait_for 60 "internet in the container (through OPNsense)" on_prov getent hosts deb.debian.org
 
 say "Tools (Terraform $TERRAFORM_VERSION, Packer $PACKER_VERSION, GOAD ${GOAD_REF:0:7})"
-on_prov bash -s -- "$TERRAFORM_VERSION" "$PACKER_VERSION" "$GOAD_REPO" "$GOAD_REF" "$COMMUNITY_GENERAL_VERSION" <<'IN'
+on_prov bash -s -- "$TERRAFORM_VERSION" "$PACKER_VERSION" "$GOAD_REPO" "$GOAD_REF" "$COMMUNITY_GENERAL_VERSION" "$HASHICORP_URL" <<'IN'
 set -euo pipefail
+hashi_url=$6
 export DEBIAN_FRONTEND=noninteractive
 apt-get -qq update
 apt-get -qq -y install --no-install-recommends git curl ca-certificates unzip python3 python3-venv genisoimage sshpass openssh-client rsync tmux locales >/dev/null
@@ -32,8 +33,8 @@ apt-get -qq -y install --no-install-recommends git curl ca-certificates unzip py
 hashi() {
     [ "$($1 version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" = "$2" ] && return
     local f="$1_$2_linux_amd64.zip" d; d=$(mktemp -d)
-    curl -fsS -o "$d/$f" "https://releases.hashicorp.com/$1/$2/$f"
-    curl -fsS "https://releases.hashicorp.com/$1/$2/$1_$2_SHA256SUMS" | grep " $f\$" > "$d/sum"
+    curl -fsS -o "$d/$f" "$hashi_url/$1/$2/$f"
+    curl -fsS "$hashi_url/$1/$2/$1_$2_SHA256SUMS" | grep " $f\$" > "$d/sum"
     (cd "$d" && sha256sum -c --quiet sum && unzip -qo "$f" "$1" -d /usr/local/bin); rm -rf "$d"
 }
 hashi terraform "$1"; hashi packer "$2"

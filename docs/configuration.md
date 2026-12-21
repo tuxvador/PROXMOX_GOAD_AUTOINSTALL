@@ -15,7 +15,9 @@ All settings are in `goad.conf`. Put your changes in `goad.local.conf`: it is re
 | `GOAD_REPO`, `GOAD_REF` | GOAD version. Fixed to one commit so that upstream changes cannot break the install | `provisioner` |
 | `COMMUNITY_GENERAL_VERSION` | version of an Ansible collection that GOAD does not fix itself | `provisioner` |
 | `TERRAFORM_VERSION`, `PACKER_VERSION` | tool versions, checked against HashiCorp's checksums | `provisioner` |
-| `WIN2019_*`, `WIN2016_*` | Windows evaluation ISOs. Keep the file names: GOAD's Packer files expect them | `templates` |
+| `HASHICORP_URL` | where Terraform and Packer come from | `provisioner` |
+| `WIN2019_*`, `WIN2016_*` | Windows evaluation ISOs. Keep the file names: GOAD's Packer files expect them. See [downloads.md](downloads.md) | `templates` |
+| `VIRTIO_URL`, `CLOUDBASE_URL` | Windows drivers and first-boot tool | `templates` |
 | `GOAD_RAM_*` | RAM of each server in MB, 2048 or more | `provisioner`, then `lab` |
 | `GOAD_RAM_MAX` | refuses a larger total | `provisioner` |
 

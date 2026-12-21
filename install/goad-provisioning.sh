@@ -1,18 +1,27 @@
 #!/bin/bash
 
+# Function to extract values from goad.conf
+extract_value() {
+    grep "$1" goad.conf | cut -d '=' -f2 | tr -d '[:space:]'
+}
+
 # Extract values from goad.conf
-PROXM_API_URL=$(grep PROXM_API_URL goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
-PROXM_TRF_TOKEN_ID=$(grep PROXM_TRF_TOKEN_ID goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
-PROXM_TRF_TOKEN_VALUE=$(grep PROXM_TRF_TOKEN_VALUE goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
-PROXM_NODE_NAME=$(grep PROXM_NODE_NAME goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
-PROXMOX_GOAD_POOL=$(grep PROXMOX_GOAD_POOL goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
-PROXM_VM_STORAGE=$(grep PROXM_VM_STORAGE goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
+PROXM_API_URL=$(extract_value PROXM_API_URL)
+PROXM_TRF_TOKEN_ID=$(extract_value PROXM_TRF_TOKEN_ID)
+PROXM_TRF_TOKEN_VALUE=$(extract_value PROXM_TRF_TOKEN_VALUE)
+PROXM_NODE_NAME=$(extract_value PROXM_NODE_NAME)
+PROXMOX_GOAD_POOL=$(extract_value PROXMOX_GOAD_POOL)
+PROXM_VM_STORAGE=$(extract_value PROXM_VM_STORAGE)
 
 # Get template IDs
-WIN_SERVER_2019_ID=$(pvesh get /cluster/resources --output-format text --noborder 1 --type vm | grep WinServer2019x64 | cut -d ' ' -f1 | cut -d '/' -f2)
-WIN_SERVER_2016_ID=$(pvesh get /cluster/resources --output-format text --noborder 1 --type vm | grep WinServer2016 | cut -d ' ' -f1 | cut -d '/' -f2)
+get_template_id() {
+    pvesh get /cluster/resources --output-format text --noborder 1 --type vm | grep "$1" | cut -d ' ' -f1 | cut -d '/' -f2
+}
+
+WIN_SERVER_2019_ID=$(get_template_id WinServer2019x64)
+WIN_SERVER_2016_ID=$(get_template_id WinServer2016)
 # Uncomment the next line if you use Windows 10 template
-# WINDOWS_10_ID=$(pvesh get /cluster/resources --output-format text --noborder 1 --type vm | grep Windows10 | cut -d ' ' -f1 | cut -d '/' -f2)
+# WINDOWS_10_ID=$(get_template_id Windows10)
 
 # Create the goad-provisioning.variables.tf file
 cat > files/goad-provisioning.variables.tf << EOF

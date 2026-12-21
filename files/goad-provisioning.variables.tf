@@ -3,7 +3,7 @@ variable "pm_api_url" {
 }
 
 variable "pm_api_token" {
-  default = "terraform@pve!terratoken=8136e79c-869b-4e39-8428-ce28aa8a815b"
+  default = "terraform@pve!terratoken=CHANGE_ME"
 }
 
 variable "pm_node" {

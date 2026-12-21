@@ -1,0 +1,3 @@
+# install.sh writes generated keys here: never commit them
+*
+!.gitignore

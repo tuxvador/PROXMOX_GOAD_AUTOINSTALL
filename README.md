@@ -1,4 +1,4 @@
-# PROXMOX GOAD AUTOINSTALL
+# proxmox_goad_pfsense Autoinstall
 Proxmox GOAD Pfsense Autoinstall
 
 The aim of this repo is to share scripts that i have develloped to automate pfsense firewall install for proxmox
@@ -53,7 +53,7 @@ selesct **installation hostname** in Hostname resolution and download config
 once the download is done, put the file in the directory of your choice and create file auth.txt
 ![Alt text](files/images/image5.png)
 
-in this file put the username and password on two seprate lines, the password for the goaduser is the same as for pfsense but you can change it in pfsense admin
+in this file put the username and password on two seprate lines
 ![Alt text](files/images/image6.png)
 
 open the ovpn file you download and edit the auth-pass directive and include the absolute path to auth.txt:
@@ -81,13 +81,12 @@ bash modules/provisioning/scripts/destroy.sh #to destroy all goad vms
 *** 
 Fill free to commit any issues met with the script with your setup or make a push commit to ameliorate the script, or if you notice any errors
 ***
-```
+Estimated install time :
 PFSense version : pfSense-CE-2.7.2
 Ansible version : core 2.14.3
 Terraform version : v1.8.4
 lxml version : 5.2.2
 pfsensible.core version : 0.6.1
-```
 
 ***
 install time : 1h40 without iso downloads and template creation
@@ -96,18 +95,18 @@ install time : 1h40 without iso downloads and template creation
 Todo :
 - TODO, download GOAD and make a local copy to provisionning and edit post install, to avoid repo being broken after repo modification
 - Make the script be able to deploy other labs
-- Automate ovpn download
+- AUtomate ovpn download
 - Check all variables that can be imported to the config
 - Remove duplicates from config, maybe
 - review firewall rules for vlan10 to disable internet acces after download
 - Delete provisionning vm after install
 - change goad user password in pfsense ansible playbook to make it interactive
-- Run the script with iso download and template creation to determine the full install time depending on bandwith
+- Run the script with no iso download and template creation to determine the full install time depending on bandwith
 - edit bash modules/provisioning/scripts/destroy.sh to automaticaly generate the node name
 ***
 
 # Note
-**Most important : when developing always use git, you won't regret it, i almost did**
+**Most important : when developing always use git, you wont regret it, i almost did**
 
 You need internet access on your proxmox to install packages in pfsense.tf in /module/pfsense/ansible/scripts/pfsense.tf in the remote_exec block.
 

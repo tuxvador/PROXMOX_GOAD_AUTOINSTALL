@@ -1,313 +1,279 @@
 #!/bin/bash
 
-# Check if the configuration file exists
-if [ ! -f goad.conf ]; then
-    echo "Configuration file 'goad.conf' not found!"
-    exit 1
-fi
+###
+pvesh set /nodes/windows-perso/dns -search myusti.fr -dns1 8.8.8.8 -dns2 192.168.2.2 -dns3 10.0.0.2
+###
 
-if [ ! -f modules/pfsense/scripts/ansible/inventory.yml ]; then
-    echo "Inventory file 'inventory.yml' not found!"
-    exit 1
-fi
+set -e
 
-cp /etc/network/interfaces /etc/network/interfaces.back
+# Function to print section headers
+print_header() {
+    echo -e "\n********************************************************************************************"
+    echo "$1"
+    echo "********************************************************************************************"
+}
 
-echo "********************************************************************************************"
-echo "Create config"
-echo "********************************************************************************************"
-pmurl=$(echo 'PROXM_API_URL=https://'$(ip addr show vmbr0 | grep 'inet ' |cut -d ' ' -f 6|cut -d/ -f 1)':8006/api2/json');sed -i "s#PROXM_API_URL=.*#$pmurl#g" goad.conf
-pfpwd=$(grep PFS_PWD goad.conf| cut -d "=" -f2)
-pfpwdhash=$(htpasswd -bnBC 10 '' $pfpwd|head -n 1|cut -d ':' -f2)
-prov_passwd=$(pwgen -c 16 -n 1)
-#********** generate ssh keys for provisioning
-echo -e 'y\n' | ssh-keygen -q -t rsa -b 4096 -N "" -f ssh/provisioning_id_rsa
-echo -e 'y\n' | ssh-keygen -q -t rsa -b 4096 -N "" -f ssh/pfsense_id_rsa
-echo
+# Function to create pools on Proxmox
+create_pools() {
+    local pools=(
+        "PROXM_ADMIN:admin_pool:create_admin_pool_for_pfsense"
+        "PROXM_TEMPLATE_POOL:template_pool:create_template_pool_for_pfsense"
+        "PROXMOX_GOAD_POOL:goad_pool:create_goad_pool_for_pfsense"
+    )
 
-# ##### Download pfsense
-wget -nc -O /var/lib/vz/template/iso/pfSense-CE-2.7.2-RELEASE-amd64.iso.gz wget https://atxfiles.netgate.com/mirror/downloads/pfSense-CE-2.7.2-RELEASE-amd64.iso.gz
-gzip -d pfSense-CE-2.7.2-RELEASE-amd64.iso.gz
+    for pool in "${pools[@]}"; do
+        local key=${pool%%:*}
+        local pool_id
+        pool_id=$(grep "$key" goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
 
-# Extract the pfSense ISO filename
-pfs_iso=$(ls /var/lib/vz/template/iso/ | grep -i pfsense|grep -v gz)
+        if [ -n "$pool_id" ]; then
+            if ! pvesh get /pools --poolid "$pool_id" &> /dev/null; then
+                pvesh create /pools --poolid "$pool_id" --comment "${pool##*:}" || {
+                    echo "Failed to create pool $pool_id"
+                    exit 1
+                }
+                sleep 3
+            else
+                echo "Pool $pool_id already exists. Skipping creation."
+            fi
+        else
+            echo "Pool ID for key $key not found in configuration."
+        fi
+    done
+}
 
-sed -i "s|.*PFS_HASH=.*|PFS_HASH=$pfpwdhash|g" goad.conf
-sed -i "s|.*PROV_PASSWORD=.*|PROV_PASSWORD=$prov_passwd|g" goad.conf
-sed -i "s|.*PFS_ISO=.*|PFS_ISO=local:iso/$pfs_iso|" goad.conf
+# Function to check if a file exists
+check_file_exists() {
+    [ -f "$1" ] || { echo "File '$1' not found!"; exit 1; }
+}
 
-echo "********************************************************************************************"
-echo "create Terraform user, terraform role and api access token"
-echo "********************************************************************************************"
-trf_user=$(grep PROXM_TRF_USER goad.conf| cut -d "=" -f2)
-trf_usr_pwd=$(grep PROXM_TRF_USR_PWD goad.conf| cut -d "=" -f2)
-trf_token_id=$(grep PROXM_TRF_TOKEN_ID goad.conf| cut -d "=" -f2)
-trf_token_name=$(grep PROXM_TRF_TOKEN_NAME goad.conf| cut -d "=" -f2)
+# Function to extract values from goad.conf
+extract_value() {
+    grep "$1" goad.conf | cut -d '=' -f2 | tr -d '[:space:]'
+}
 
-pveum user add $trf_user@pve --password $trf_usr_pwd
-trf_token_value=$(pvesh create /access/users/terraform@pve/token/$trf_token_name --expire 0 --privsep 0 --output-format json | cut -d ',' -f4|cut -d '"' -f4)
+# Function to generate SSH keys
+generate_ssh_keys() {
+    ssh-keygen -q -t rsa -b 4096 -N "" -f "ssh/$1" <<< "y"
+}
 
-#Terraform password generation
-sed -i "s#.*PROXM_TRF_USR_PWD=.*#PROXM_TRF_USR_PWD=$(pwgen -c 16 -n 1)#g" goad.conf
-#Token creation
-sed -i "s#.*PROXM_TRF_TOKEN_VALUE=.*#PROXM_TRF_TOKEN_VALUE=$trf_token_value#g" goad.conf
+# Function to transform values for use in pfSense script
+transform_value() {
+    echo "$1" | sed 's/./&-/g; s/-$//; s/\./dot/g'
+}
 
-trf_role=$(grep PROXM_TRF_ROLE goad.conf| cut -d "=" -f2)
+# Function to update goad.conf
+update_goad_conf() {
+    sed -i "s|.*${1}=.*|${1}=${2}|" goad.conf
+}
 
+# Function to create Terraform user, role, and API access token
+create_terraform_user_and_token() {
+    local trf_user=$(extract_value "PROXM_TRF_USER")
+    local trf_usr_pwd=$(extract_value "PROXM_TRF_USR_PWD")
+    local trf_token_id=$(extract_value "PROXM_TRF_TOKEN_ID")
+    local trf_token_name=$(extract_value "PROXM_TRF_TOKEN_NAME")
 
-pveum role add $trf_role -privs "Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit Pool.Allocate Sys.Audit Sys.Console Sys.Modify VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.Cloudinit VM.Config.CPU VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Migrate VM.Monitor VM.PowerMgmt VM.Console SDN.Use"
-pveum aclmod / -user $trf_user@pve -role $trf_role
+    pveum user add "$trf_user@pve" --password "$trf_usr_pwd"
+    local trf_token_value
+    trf_token_value=$(pvesh create /access/users/"$trf_user@pve"/token/"$trf_token_name" --expire 0 --privsep 0 --output-format json | jq -r '.value')
 
-echo "********************************************************************************************"
-echo "generate tfvarfile"
-echo "********************************************************************************************"
-cat > files/dev.tfvars << EOF
+    update_goad_conf "PROXM_TRF_USR_PWD" "$(pwgen -c 16 -n 1)"
+    update_goad_conf "PROXM_TRF_TOKEN_VALUE" "$trf_token_value"
+
+    local trf_role=$(extract_value "PROXM_TRF_ROLE")
+    pveum role add "$trf_role" -privs "Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit Pool.Allocate Sys.Audit Sys.Console Sys.Modify VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.Cloudinit VM.Config.CPU VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Migrate VM.Monitor VM.PowerMgmt VM.Console SDN.Use"
+    pveum aclmod / -user "$trf_user@pve" -role "$trf_role"
+}
+
+# Function to generate tfvarfile
+generate_tfvarfile() {
+    cat > files/dev.tfvars << EOF
 pm_api = {
-  url          = "$(grep PROXM_API_URL goad.conf | cut -d '=' -f2)"
-  token_id     = "$(grep PROXM_TRF_TOKEN_ID goad.conf | cut -d '=' -f2)"
-  token_secret = "$(grep PROXM_TRF_TOKEN_VALUE goad.conf | cut -d '=' -f2)"
+  url          = "$(extract_value PROXM_API_URL)"
+  token_id     = "$(extract_value PROXM_TRF_TOKEN_ID)"
+  token_secret = "$(extract_value PROXM_TRF_TOKEN_VALUE)"
 }
 
 pools = {
-  admin_pool      = "$(grep PROXM_ADMIN_POOL goad.conf | cut -d '=' -f2)"
-  template_pool   = "$(grep PROXM_TEMPLATE_POOL goad.conf | cut -d '=' -f2)"
-  goad_pool       = "$(grep PROXMOX_GOAD_POOL goad.conf | cut -d '=' -f2)"
+  admin_pool      = "$(extract_value PROXM_ADMIN_POOL)"
+  template_pool   = "$(extract_value PROXM_TEMPLATE_POOL)"
+  goad_pool       = "$(extract_value PROXMOX_GOAD_POOL)"
 }
 
 pfsense = {
-  password     = "$(grep PFS_DEFAULT_PWD goad.conf | cut -d '=' -f2)"
-  new_password = "$(grep PFS_PWD goad.conf | cut -d '=' -f2)"
-  ip           = "$(grep PFS_LAN_IP goad.conf | cut -d '=' -f2)"
-  vmid         = "$(grep PROXM_VMID goad.conf | cut -d '=' -f2)"
-  iso          = "$(grep PFS_ISO goad.conf | cut -d '=' -f2)"
+  password     = "$(extract_value PFS_DEFAULT_PWD)"
+  new_password = "$(extract_value PFS_PWD)"
+  ip           = "$(extract_value PFS_LAN_IP)"
+  vmid         = "$(extract_value PROXM_VMID)"
+  iso          = "$(extract_value PFS_ISO)"
 }
 
 provisioning = {
-  vmid          = "$(grep PROV_VMID goad.conf | cut -d '=' -f2)"
-  disk_size     = "$(grep PROV_DISK_SIZE goad.conf | cut -d '=' -f2)"
-  template      = "$(grep PROV_TEMPLATE goad.conf | cut -d '=' -f2)"
-  host          = "$(grep PROV_HOSTS goad.conf | cut -d '=' -f2)"
-  gateway       = "$(grep PROV_GATEWAY goad.conf | cut -d '=' -f2)"
-  private_key   = "$(grep PROV_SSH_KEY goad.conf | cut -d '=' -f2)"
-  public_key    = "$(grep PROV_SSH_PUB_KEY goad.conf | cut -d '=' -f2)"
-  root_password = "$(grep PROV_PASSWORD goad.conf | cut -d '=' -f2)"
-  vlanid       = "$(grep PROV_VLANID goad.conf | cut -d '=' -f2)"
+  vmid          = "$(extract_value PROV_VMID)"
+  disk_size     = "$(extract_value PROV_DISK_SIZE)"
+  template      = "$(extract_value PROV_TEMPLATE)"
+  host          = "$(extract_value PROV_HOSTS)"
+  gateway       = "$(extract_value PROV_GATEWAY)"
+  private_key   = "$(extract_value PROV_SSH_KEY)"
+  public_key    = "$(extract_value PROV_SSH_PUB_KEY)"
+  root_password = "$(extract_value PROV_PASSWORD)"
+  vlanid        = "$(extract_value PROV_VLANID)"
 }
 EOF
+}
 
-# create file needed by packer
-
-cat > files/config.auto.pkrvars.hcl << EOF
-proxmox_url             = "$(grep PROXM_API_URL goad.conf | cut -d '=' -f2)"
-proxmox_username        = "$(grep PROXM_TRF_TOKEN_ID goad.conf | cut -d '=' -f2)"
-proxmox_token           = "$(grep PROXM_TRF_TOKEN_VALUE goad.conf | cut -d '=' -f2)"
+# Function to create Packer configuration file
+generate_packer_config() {
+    cat > files/config.auto.pkrvars.hcl << EOF
+proxmox_url             = "$(extract_value PROXM_API_URL)"
+proxmox_username        = "$(extract_value PROXM_TRF_TOKEN_ID)"
+proxmox_token           = "$(extract_value PROXM_TRF_TOKEN_VALUE)"
 proxmox_skip_tls_verify = "true"
-proxmox_node            = "$(grep PROXM_NODE_NAME goad.conf | cut -d '=' -f2)"
-proxmox_pool            = "$(grep PROXM_TEMPLATE_POOL goad.conf | cut -d '=' -f2)"
-proxmox_iso_storage         = "$(grep PROXM_ISO_STORAGE goad.conf | cut -d '=' -f2)"
-proxmox_vm_storage         = "$(grep PROXM_VM_STORAGE goad.conf | cut -d '=' -f2)"
+proxmox_node            = "$(extract_value PROXM_NODE_NAME)"
+proxmox_pool            = "$(extract_value PROXM_TEMPLATE_POOL)"
+proxmox_iso_storage     = "$(extract_value PROXM_ISO_STORAGE)"
+proxmox_vm_storage      = "$(extract_value PROXM_VM_STORAGE)"
 EOF
+}
 
-echo ''
-echo ''
+# Function to update Ansible inventory
+update_inventory() {
+    sed -i "s|\($2:\s*\).*|\1$(escape_for_sed "$(extract_value "$1")")|" modules/pfsense/scripts/ansible/inventory.yml
+}
 
-echo "********************************************************************************************"
-echo "create certs"
-echo "********************************************************************************************"
-
-bash install/certs.sh
-
-echo ''
-echo ''
-
-echo "********************************************************************************************"
-echo "Install needed packages"
-echo "********************************************************************************************"
-
-bash install/dependencies.sh
-
-echo ''
-echo ''
-
-echo "********************************************************************************************"
-echo "create interfaces"
-echo "********************************************************************************************"
-
-bash install/interface.sh
-
-echo ''
-echo ''
-
-echo "*******************************************************"
-echo "repalce values in ansible inventory with values from goad.conf"
-echo "*******************************************************"
-# Extract values from goad.conf
-PFS_LAN_IP=$(grep 'PFS_LAN_IPV4_ADDRESS' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_DEFAULT_PWD=$(grep 'PFS_DEFAULT_PWD' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_PWD=$(grep 'PFS_PWD' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_HASH=$(grep 'PFS_HASH' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_WAN_IP=$(grep 'PFS_WAN_IPV4_ADDRESS' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PROXM_DOMAIN=$(grep 'PROXM_DOMAIN' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_HOSTNAME=$(grep 'PFS_HOSTNAME' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PROXM_DNS_HOSTNAME=$(grep 'PROXM_DNS_HOSTNAME' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PROXM_DNS_IP=$(grep 'PROXM_DNS_IP' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_whitelist_ssh_network=$(grep 'PFS_whitelist_ssh_network' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_WAN_NETWORK=$(grep 'PFS_WAN_NETWORK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_WAN_MASK=$(grep 'PFS_WAN_MASK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_LAN_NETWORK=$(grep 'PFS_LAN_NETWORK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_LAN_MASK=$(grep 'PFS_LAN_MASK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_WAN_INTERFACE=$(grep 'PFS_WAN_INTERFACE' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_LAN_INTERFACE=$(grep 'PFS_LAN_INTERFACE' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_OPTIONAL_INTERFACE=$(grep 'PFS_OPTIONAL_INTERFACE' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_VLAN10_INTERFACE=$(grep 'PFS_VLAN10_INTERFACE' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_VLAN20_INTERFACE=$(grep 'PFS_VLAN20_INTERFACE' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_WAN_IPV4_ADDRESS=$(grep 'PFS_WAN_IPV4_ADDRESS' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_WAN_GATEWAY=$(grep 'PFS_WAN_GATEWAY' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_LAN_IPV4_ADDRESS=$(grep 'PFS_LAN_IPV4_ADDRESS' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-PFS_LAN_GATEWAY=$(grep 'PFS_LAN_GATEWAY' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN10_NETWORK=$(grep 'VLAN10_NETWORK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN20_NETWORK=$(grep 'VLAN20_NETWORK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLANTAG10NAME=$(grep 'VLANTAG10NAME' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLANTAG10_ipv4=$(grep 'VLANTAG10_ipv4' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLANTAG20NAME=$(grep 'VLANTAG20NAME' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLANTAG20_ipv4=$(grep 'VLANTAG20_ipv4' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN10_DHCP_START=$(grep 'VLAN10_DHCP_START' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN10_DHCP_END=$(grep 'VLAN10_DHCP_END' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN20_DHCP_START=$(grep 'VLAN20_DHCP_START' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN20_DHCP_END=$(grep 'VLAN20_DHCP_END' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN10_ID=$(grep 'VLAN10_ID' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN20_ID=$(grep 'VLAN20_ID' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN10_DESC=$(grep 'VLAN10_DESC' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-VLAN20_DESC=$(grep 'VLAN20_DESC' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-GOAD_VPN_NETWORK=$(grep 'GOAD_VPN_NETWORK' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-GOAD_VPN_PORT=$(grep 'GOAD_VPN_PORT' goad.conf | cut -d'=' -f2 | tr -d '[:space:]')
-
-# Escape values for sed
+# Function to escape values for sed
 escape_for_sed() {
     echo "$1" | sed -e 's/[\/&]/\\&/g'
 }
 
-# Replace values in modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|ansible_host: .*|ansible_host: $(escape_for_sed "$PFS_LAN_IP")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(ansible_password:\s*\).*|\1$(escape_for_sed "$PFS_DEFAULT_PWD")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(new_pfs_pwd:\s*\).*|\1$(escape_for_sed "$PFS_PWD")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(new_pfs_pwd_hash:\s*\).*|\1$(escape_for_sed "$PFS_HASH")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_WAN_IP:\s*\).*|\1$(escape_for_sed "$PFS_WAN_IP")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PM_DOMAIN:\s*\).*|\1$(escape_for_sed "$PROXM_DOMAIN")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_HOSTNAME:\s*\).*|\1$(escape_for_sed "$PFS_HOSTNAME")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PM_DNS_HOSTNAME:\s*\).*|\1$(escape_for_sed "$PROXM_DNS_HOSTNAME")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PM_DNS_IP:\s*\).*|\1$(escape_for_sed "$PROXM_DNS_IP")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(whitelist_ssh_network:\s*\).*|\1$(escape_for_sed "$PFS_whitelist_ssh_network")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(WAN_NETWORK:\s*\).*|\1$(escape_for_sed "$PFS_WAN_NETWORK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(WAN_MASK:\s*\).*|\1$(escape_for_sed "$PFS_WAN_MASK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(LAN_NETWORK:\s*\).*|\1$(escape_for_sed "$PFS_LAN_NETWORK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(LAN_MASK:\s*\).*|\1$(escape_for_sed "$PFS_LAN_MASK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_WAN_INTERFACE:\s*\).*|\1$(escape_for_sed "$PFS_WAN_INTERFACE")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_LAN_INTERFACE:\s*\).*|\1$(escape_for_sed "$PFS_LAN_INTERFACE")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_OPTIONAL_INTERFACE:\s*\).*|\1$(escape_for_sed "$PFS_OPTIONAL_INTERFACE")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_VLAN10_INTERFACE:\s*\).*|\1$(escape_for_sed "$PFS_VLAN10_INTERFACE")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_VLAN20_INTERFACE:\s*\).*|\1$(escape_for_sed "$PFS_VLAN20_INTERFACE")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_WAN_IPV4_ADDRESS:\s*\).*|\1$(escape_for_sed "$PFS_WAN_IPV4_ADDRESS")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_WAN_GATEWAY:\s*\).*|\1$(escape_for_sed "$PFS_WAN_GATEWAY")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_LAN_IPV4_ADDRESS:\s*\).*|\1$(escape_for_sed "$PFS_LAN_IPV4_ADDRESS")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(PFS_LAN_GATEWAY:\s*\).*|\1$(escape_for_sed "$PFS_LAN_GATEWAY")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN10_NETWORK:\s*\).*|\1$(escape_for_sed "$VLAN10_NETWORK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN20_NETWORK:\s*\).*|\1$(escape_for_sed "$VLAN20_NETWORK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLANTAG10NAME:\s*\).*|\1$(escape_for_sed "$VLANTAG10NAME")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLANTAG10_ipv4:\s*\).*|\1$(escape_for_sed "$VLANTAG10_ipv4")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLANTAG20NAME:\s*\).*|\1$(escape_for_sed "$VLANTAG20NAME")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLANTAG20_ipv4:\s*\).*|\1$(escape_for_sed "$VLANTAG20_ipv4")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN10_DHCP_START:\s*\).*|\1$(escape_for_sed "$VLAN10_DHCP_START")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN10_DHCP_END:\s*\).*|\1$(escape_for_sed "$VLAN10_DHCP_END")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN20_DHCP_START:\s*\).*|\1$(escape_for_sed "$VLAN20_DHCP_START")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN20_DHCP_END:\s*\).*|\1$(escape_for_sed "$VLAN20_DHCP_END")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN10_ID:\s*\).*|\1$(escape_for_sed "$VLAN10_ID")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN20_ID:\s*\).*|\1$(escape_for_sed "$VLAN20_ID")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN10_DESC:\s*\).*|\1\"$(escape_for_sed "$VLAN10_DESC")\"|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(VLAN20_DESC:\s*\).*|\1\"$(escape_for_sed "$VLAN20_DESC")\"|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(GOAD_VPN_NETWORK:\s*\).*|\1$(escape_for_sed "$GOAD_VPN_NETWORK")|" modules/pfsense/scripts/ansible/inventory.yml
-sed -i "s|\(GOAD_VPN_PORT:\s*\).*|\1$(escape_for_sed "$GOAD_VPN_PORT")|" modules/pfsense/scripts/ansible/inventory.yml
+# Function to update pfSense script with values from goad.conf
+update_pfsense_script() {
+    cp modules/pfsense/scripts/pfsense.template.sh modules/pfsense/scripts/pfsense.sh
+    chmod 755 modules/pfsense/scripts/pfsense.sh
 
-echo "********************************************************************************************"
-echo "modify pfsense.sh with content from goad.conf"
-echo "********************************************************************************************"
+    local keys=(
+        "PFS_WAN_INTERFACE:chg_wan_interface"
+        "PFS_LAN_INTERFACE:chg_lan_interface"
+        "PFS_OPTIONAL_INTERFACE:chg_opt_interface"
+        "PFS_WAN_IPV4_ADDRESS:change_pfs_wan_ip"
+        "PFS_WAN_GATEWAY:change_pfs_wan_gateway"
+        "PFS_LAN_IPV4_ADDRESS:change_pfs_lan_ip"
+        "PFS_LAN_GATEWAY:change_pfs_lan_gateway"
+        "LAN_DHCP_START:change_pfs_lan_dhcp_start"
+        "LAN_DHCP_END:change_pfs_lan_dhcp_end"
+    )
 
-cp modules/pfsense/scripts/pfsense.template.sh modules/pfsense/scripts/pfsense.sh
-chmod 755 modules/pfsense/scripts/pfsense.sh
+    for key in "${keys[@]}"; do
+        sed -i "s|${key##*:}|$(transform_value "$(extract_value "${key%%:*}")")|g" modules/pfsense/scripts/pfsense.sh
+    done
+}
 
-# Read the WAN interface value from goad.conf
-wan_interface_value=$(grep 'PFS_WAN_INTERFACE=' goad.conf | cut -d'=' -f2)
-lan_interface_value=$(grep 'PFS_LAN_INTERFACE=' goad.conf | cut -d'=' -f2)
-optional_interface_value=$(grep 'PFS_OPTIONAL_INTERFACE=' goad.conf | cut -d'=' -f2)
-wan_ip_value=$(grep 'PFS_WAN_IPV4_ADDRESS=' goad.conf | cut -d'=' -f2)
-wan_gateway_value=$(grep 'PFS_WAN_GATEWAY=' goad.conf | cut -d'=' -f2)
-lan_ipv4_value=$(grep 'PFS_LAN_IPV4_ADDRESS=' goad.conf | cut -d'=' -f2)
-lan_gateway_value=$(grep 'PFS_LAN_GATEWAY=' goad.conf | cut -d'=' -f2)
-lan_dhcp_start_value=$(grep 'LAN_DHCP_START=' goad.conf | cut -d'=' -f2)
-lan_dhcp_end_value=$(grep 'LAN_DHCP_END=' goad.conf | cut -d'=' -f2)
+print_header "Destroy before LAB before create if any present"
+bash install/destroy.sh
 
-# Transform the WAN interface value to the desired format with dashes
-transformed_wan_value=$(echo $wan_interface_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_lan_value=$(echo $lan_interface_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_optional_interface_value=$(echo $optional_interface_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_wan_ip_value=$(echo $wan_ip_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_wan_gateway_value=$(echo $wan_gateway_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_lan_ipv4_value=$(echo $lan_ipv4_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_lan_gateway_value=$(echo $lan_gateway_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_lan_dhcp_start_value=$(echo $lan_dhcp_start_value | sed 's/./&-/g' | sed 's/-$//')
-transformed_lan_dhcp_end_value=$(echo $lan_dhcp_end_value | sed 's/./&-/g' | sed 's/-$//')
+# Main script execution starts here
+print_header "Create pools on Proxmox"
+create_pools
 
-# Replace dots with "dot"
-transformed_wan_ip_value=$(echo $transformed_wan_ip_value | sed 's/\./dot/g')
-transformed_wan_gateway_value=$(echo $transformed_wan_gateway_value | sed 's/\./dot/g')
-transformed_lan_ipv4_value=$(echo $transformed_lan_ipv4_value | sed 's/\./dot/g')
-transformed_lan_gateway_value=$(echo $transformed_lan_gateway_value | sed 's/\./dot/g')
-transformed_lan_dhcp_start_value=$(echo $transformed_lan_dhcp_start_value | sed 's/\./dot/g')
-transformed_lan_dhcp_end_value=$(echo $transformed_lan_dhcp_end_value | sed 's/\./dot/g')
+print_header "Check and Backup Configuration Files"
+check_file_exists goad.conf
+check_file_exists modules/pfsense/scripts/ansible/inventory.yml
+cp /etc/network/interfaces /etc/network/interfaces.back
 
+print_header "Create Config"
+apiurl=$(echo 'PROXM_API_URL=https://'$(ip addr show vmbr0 | grep 'inet ' | awk '{print $2}' | cut -d/ -f1)':8006/api2/json'); sed -i "s#PROXM_API_URL=.*#$apiurl#g" goad.conf
+pmurl=$(grep "PROXM_API_URL" goad.conf | cut -d '=' -f2 | tr -d '[:space:]')
 
-# Replace the WAN placeholder in modules/pfsense/scripts/pfsense.sh with the transformed WAN value
-sed -i "s/chg_wan_interface/$transformed_wan_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the LAN placeholder in modules/pfsense/scripts/pfsense.sh with the transformed LAN value
-sed -i "s/chg_lan_interface/$transformed_lan_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the OPTIONAL placeholder in modules/pfsense/scripts/pfsense.sh with the transformed OPTIONAL value
-sed -i "s/chg_opt_interface/$transformed_optional_interface_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the WAN IP placeholder in modules/pfsense/scripts/pfsense.sh with the transformed WAN IP value
-sed -i "s/change_pfs_wan_ip/$transformed_wan_ip_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the WAN Gateway placeholder in modules/pfsense/scripts/pfsense.sh with the transformed WAN Gateway value
-sed -i "s/change_pfs_wan_gateway/$transformed_wan_gateway_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the LAN IPv4 placeholder in modules/pfsense/scripts/pfsense.sh with the transformed LAN IPv4 value
-sed -i "s/change_pfs_lan_ip/$transformed_lan_ipv4_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the LAN Gateway placeholder in modules/pfsense/scripts/pfsense.sh with the transformed LAN Gateway value
-sed -i "s/change_pfs_lan_gateway/$transformed_lan_gateway_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the VLAN2 DHCP start placeholder in modules/pfsense/scripts/pfsense.sh with the transformed VLAN2 DHCP start value
-sed -i "s/change_pfs_lan_dhcp_start/$transformed_lan_dhcp_start_value/" modules/pfsense/scripts/pfsense.sh
-# Replace the VLAN2 DHCP end placeholder in modules/pfsense/scripts/pfsense.sh with the transformed VLAN2 DHCP end value
-sed -i "s/change_pfs_lan_dhcp_end/$transformed_lan_dhcp_end_value/" modules/pfsense/scripts/pfsense.sh
+update_goad_conf "PROXM_API_URL" "$pmurl"
 
-echo ''
-echo ''
+pfpwd=$(extract_value "PFS_PWD")
+pfpwdhash=$(htpasswd -bnBC 10 '' "$pfpwd" | head -n 1 | cut -d ':' -f2)
+prov_passwd=$(pwgen -c 16 -n 1)
+generate_ssh_keys provisioning_id_rsa
+generate_ssh_keys pfsense_id_rsa
 
-echo "********************************************************************************************"
-echo "install and autoconfigure pfsense vm"
-echo "********************************************************************************************"
+update_goad_conf "PFS_HASH" "$pfpwdhash"
+update_goad_conf "PROV_PASSWORD" "$prov_passwd"
 
+print_header "Download ISOS"
+bash install/download_isos.sh
+
+print_header "Create Terraform User, Role, and API Access Token"
+create_terraform_user_and_token
+
+print_header "Generate tfvarfile"
+generate_tfvarfile
+
+print_header "Generate Packer Configuration File"
+generate_packer_config
+
+print_header "Create Certificates"
+bash install/certs.sh
+
+print_header "Install Needed Packages"
+bash install/dependencies.sh
+
+print_header "Create Interfaces"
+bash install/interface.sh
+
+print_header "Replace Values in Ansible Inventory with Values from goad.conf"
+update_inventory 'PFS_LAN_IPV4_ADDRESS' 'ansible_host'
+update_inventory 'PFS_DEFAULT_PWD' 'ansible_password'
+update_inventory 'PFS_PWD' 'new_pfs_pwd'
+update_inventory 'PFS_HASH' 'new_pfs_pwd_hash'
+update_inventory 'PFS_WAN_IPV4_ADDRESS' 'PFS_WAN_IP'
+update_inventory 'PROXM_DOMAIN' 'PM_DOMAIN'
+update_inventory 'PFS_HOSTNAME' 'PFS_HOSTNAME'
+update_inventory 'PROXM_DNS_HOSTNAME' 'PM_DNS_HOSTNAME'
+update_inventory 'PROXM_DNS_IP' 'PM_DNS_IP'
+update_inventory 'PFS_whitelist_ssh_network' 'whitelist_ssh_network'
+update_inventory 'PFS_WAN_NETWORK' 'WAN_NETWORK'
+update_inventory 'PFS_WAN_MASK' 'WAN_MASK'
+update_inventory 'PFS_LAN_NETWORK' 'LAN_NETWORK'
+update_inventory 'PFS_LAN_MASK' 'LAN_MASK'
+update_inventory 'PFS_WAN_INTERFACE' 'PFS_WAN_INTERFACE'
+update_inventory 'PFS_LAN_INTERFACE' 'PFS_LAN_INTERFACE'
+update_inventory 'PFS_OPTIONAL_INTERFACE' 'PFS_OPTIONAL_INTERFACE'
+update_inventory 'PFS_VLAN10_INTERFACE' 'PFS_VLAN10_INTERFACE'
+update_inventory 'PFS_VLAN20_INTERFACE' 'PFS_VLAN20_INTERFACE'
+update_inventory 'PFS_WAN_IPV4_ADDRESS' 'PFS_WAN_IPV4_ADDRESS'
+update_inventory 'PFS_WAN_GATEWAY' 'PFS_WAN_GATEWAY'
+update_inventory 'PFS_LAN_IPV4_ADDRESS' 'PFS_LAN_IPV4_ADDRESS'
+update_inventory 'PFS_LAN_GATEWAY' 'PFS_LAN_GATEWAY'
+update_inventory 'VLAN10_NETWORK' 'VLAN10_NETWORK'
+update_inventory 'VLAN20_NETWORK' 'VLAN20_NETWORK'
+update_inventory 'VLANTAG10NAME' 'VLANTAG10NAME'
+update_inventory 'VLANTAG10_ipv4' 'VLANTAG10_ipv4'
+update_inventory 'VLANTAG20NAME' 'VLANTAG20NAME'
+update_inventory 'VLANTAG20_ipv4' 'VLANTAG20_ipv4'
+update_inventory 'VLAN10_DHCP_START' 'VLAN10_DHCP_START'
+update_inventory 'VLAN10_DHCP_END' 'VLAN10_DHCP_END'
+update_inventory 'VLAN20_DHCP_START' 'VLAN20_DHCP_START'
+update_inventory 'VLAN20_DHCP_END' 'VLAN20_DHCP_END'
+update_inventory 'VLAN10_ID' 'VLAN10_ID'
+update_inventory 'VLAN20_ID' 'VLAN20_ID'
+update_inventory 'VLAN10_DESC' 'VLAN10_DESC'
+update_inventory 'VLAN20_DESC' 'VLAN20_DESC'
+update_inventory 'GOAD_VPN_NETWORK' 'GOAD_VPN_NETWORK'
+update_inventory 'GOAD_VPN_PORT' 'GOAD_VPN_PORT'
+
+print_header "Modify pfSense Script with Content from goad.conf"
+update_pfsense_script
+
+print_header "Install and Auto-Configure pfSense VM"
+sleep 3 #To fix error downloading telmat proxmox
 terraform init
 terraform apply -var-file="files/dev.tfvars" --auto-approve
 
-echo ''
-echo ''
+####
+pvesh set /nodes/windows-perso/dns -search myusti.fr -dns1 192.168.2.2 -dns2 10.0.0.2 -dns3 192.168.1.254
+####
 
-echo "********************************************************************************************"
-echo "Provisioning"
-echo "********************************************************************************************"
+print_header "Provisioning"
+# Add provisioning commands here
 
-echo ''
-echo ''
-
-echo "********************************************************************************************"
-echo "delete terraform token, terraform user, terraform role"
-echo "********************************************************************************************"
-pvesh delete /access/users/$trf_user@pve/token/$trf_token_name
-pveum user delete $trf_user@pve
-pveum role delete $trf_role
+print_header "Delete Terraform Token, User, and Role"
+pvesh delete /access/users/"$trf_user@pve"/token/"$trf_token_name"
+pveum user delete "$trf_user@pve"
+pveum role delete "$trf_role"

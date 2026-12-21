@@ -1,0 +1,37 @@
+# What the installer changes, host by host
+
+## Proxmox host
+
+| Step | Change | Undone by `destroy` |
+|---|---|---|
+| `network` | `/etc/network/interfaces.d/goad-lab`: three bridges | yes |
+| `network` | `/usr/local/sbin/goad-lab-firewall`: chains `GOAD_FWD`, `GOAD_IN`, `GOAD_DNAT`, `GOAD_SNAT` (IPv4), `GOAD6` (IPv6) | yes |
+| `network` | turns on IP forwarding while the bridges are up | no, a restart resets it |
+| `user` | pool `GOAD`, role `GOADProv`, user `goad@pve`, access rules | yes |
+| `opnsense` | VM 900, `/root/.goad-lab` (secrets) | yes |
+| `opnsense` | `OPNsense-*-nano-amd64.img` in the ISO folder | no |
+| `provisioner` | container 901 | yes |
+| `provisioner` | Debian template, if missing | no |
+| `templates` | two VM templates | yes |
+| `templates` | Windows, VirtIO and scripts ISOs | no |
+| `lab` | five VMs | yes |
+
+`/etc/network/interfaces`, other guests and other firewall rules are not modified. The lab's chains are placed first in
+`INPUT`, `FORWARD`, but only match the lab's bridges and the VPN port.
+
+## OPNsense VM
+
+Complete configuration imported at the first boot, SSH key for `root`, swap file `/usr/swap0`.
+
+## Container
+
+Debian packages, Terraform and Packer in `/usr/local/bin`, GOAD in `/root/GOAD`, its Python environment and settings in
+`/root/.goad`. The settings file holds the `goad@pve` password and is readable by root only.
+
+## GOAD servers
+
+Everything GOAD does on purpose (users, weak settings, vulnerable services), then a fixed page file.
+
+## Your computer
+
+Nothing, except the VPN profile if you install it.

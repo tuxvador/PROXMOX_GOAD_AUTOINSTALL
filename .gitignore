@@ -1,32 +1,11 @@
-# Local .terraform directories
-**/.terraform/*
-
-# .tfstate files
-*.tfstate
-*.tfstate.*
-
-# Crash log files
-crash.log
-
-# Exclude any generated plan files
-*.tfplan
-
-# Exclude the override files, as they are usually used to override resources for a specific environment
-override.tf
-override.tf.json
-*_override.tf
-*_override.tf.json
-
-# Exclude any generated .tfvars files, which may contain sensitive data
-*.tfvars
-
-# Exclude SSH key files
-*.pem
+# secrets and generated files live in /root/.goad-lab on the Proxmox host, never here
 *.key
-
-# Ignore any user-specific configuration files
-.terraformrc
-terraform.rc
-
-# Exclude any module directories created by Terraform
-.terraform/modules/
+*.pem
+*_rsa
+*_ed25519
+*.env
+*.tfvars
+*.tfstate*
+.terraform/
+goad.local.conf
+docs/local/

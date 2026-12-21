@@ -1,0 +1,35 @@
+#!/bin/bash
+# GOAD on Proxmox, behind OPNsense. Run as root on the Proxmox host. Every step can be run again.
+cd "$(dirname "$0")" || exit 1
+usage() { cat <<'EOF'
+Usage: ./install.sh <step>
+  base         network + user + opnsense + provisioner (no Windows, about 10 minutes)
+  network      bridges and isolation rules
+  user         Proxmox pool, role and user for GOAD
+  opnsense     firewall VM with DHCP, DNS and VPN
+  provisioner  container with GOAD, Ansible, Terraform and Packer
+  templates    Windows Server 2019 and 2016 templates (long)
+  lab          the five GOAD servers (long)
+  all          base, then templates, then lab
+  swap         Windows page files as large as each server's RAM (done by "lab" too)
+  check        GOAD's own dependency check
+  shell        GOAD's console (status, start, stop, snapshot, reset, provision_lab...)
+  vpn          print the WireGuard profile for your attack machine
+  destroy      remove everything the installer created
+EOF
+}
+set -e
+case "${1:-}" in
+network)     lib/network.sh up;;
+user)        lib/pve-user.sh;;
+opnsense)    lib/opnsense.sh;;
+provisioner) lib/provisioner.sh;;
+base)        lib/network.sh up; lib/pve-user.sh; lib/opnsense.sh; lib/provisioner.sh;;
+templates)   lib/templates.sh "${@:2}";;
+lab)         lib/lab.sh install;;
+all)         "./$(basename "$0")" base; lib/templates.sh; lib/lab.sh install;;
+check|shell|swap) lib/lab.sh "$1";;
+vpn)         cat /root/.goad-lab/goad-vpn.conf;;
+destroy)     lib/destroy.sh "${@:2}";;
+*)           usage; exit 1;;
+esac

@@ -1,115 +1,96 @@
-# proxmox_goad_pfsense Autoinstall
-Proxmox GOAD Pfsense Autoinstall
+# GOAD on Proxmox, behind OPNsense
 
-The aim of this repo is to share scripts that i have develloped to automate pfsense firewall install for proxmox
+Installs [GOAD](https://github.com/Orange-Cyberdefense/GOAD) (Game Of Active Directory, the full five-server lab) on a
+Proxmox VE host. OPNsense separates the lab from your home network, and a small container runs the installation.
 
-I am currently automating the majority of the tasks. For the install, the user only normaly has to modify the file **goad.conf** in the root directory of the repository.
+> **Warning:** GOAD is vulnerable on purpose. Never expose it to the internet.
 
-The script will generate the **dev.tvars** file needed by terraform.
+The previous version (pfSense, 2024) is in the [`old-pfsense`](../../tree/old-pfsense) branch.
 
-the install script will also : 
-- install packages need for the install like sshpass and ansible
-- create interfaces
-- create terraform user, terraform role and terraform token and deletes them at the end of the install
-- generate dev.tfvars for terraform
-- modify ansibles inventory.yml to match goad.conf
-- generate pfsense.sh to send keys based on the template pfsense.template.sh
-- create and configure pfsense vm
-- install and configure openvpn certificates and ca
-- create the necessary pfsense rules and configure vlans
-- configure openvpn server
-- create and configure provisioning vm
-- install necessary packages like ansible and terraform
-- configure bpg/proxmox provider on provisionning with the correct information to create vms on proxmox
-- download pfsense iso if not present
-- download windows iso if not present
-- check if templates are created and build them if not
-- download virtio iso
-- ... and much more
+## What you get
 
-## Install.sh
-path **install/install.sh**
-to install pfsense in automatic mode, run : ```bash install/install.sh``` as root user on proxmox. 
-
-This will generate the interfaces, install pfsense and configure it with the rules in ansibles playbook
-
-No input is needed, the script uses and displays default value.
-
-Yo can make the install interactive by editing DEFAULT_INSTALL to **N** in the config
-
-once the install is done, log in to pfsense with the password **PFS_PWD** in goad.conf, you can change the password if needed
-
-![Alt text](files/images/image.png)
-
-go to **VPN->OPENVPN** and clieck **client export**
-
-![Alt text](files/images/image2.png)
-
-selesct **installation hostname** in Hostname resolution and download config
-
-![Alt text](files/images/image3.png)
-![Alt text](files/images/image4.png)
-
-once the download is done, put the file in the directory of your choice and create file auth.txt
-![Alt text](files/images/image5.png)
-
-in this file put the username and password on two seprate lines
-![Alt text](files/images/image6.png)
-
-open the ovpn file you download and edit the auth-pass directive and include the absolute path to auth.txt:
-![Alt text](files/images/image7.png)
-
-you are now ready to connect : 
-![Alt text](files/images/image8.png)
-
-use **install/destroy.sh** to delete all vms, you can edit the script if you want to keep particular vms
-
-for the following commands to work, you need and active proxmox token, the token and user are deleted upon install so you may need to comment the last three lines in install.sh
-
-some usefull commands :
-```bash
-terraform apply -var-file="files/dev.tfvars" -target=module.pfsense --auto-approve
-terraform apply -var-file="files/dev.tfvars" -target=module.provisioning --auto-approve
-terraform destroy -var-file="files/dev.tfvars" -target=module.pfsense --auto-approve
-terraform destroy -var-file="files/dev.tfvars" -target=module.provisioning --auto-approve
-tcpdump -i vmbr1 -e vlan
-tcpdump -i vlan10 -e vlan
-tcpdump -i vmbr0 port 1818
-tcpdump -i vmbr0 udp
-bash modules/provisioning/scripts/destroy.sh #to destroy all goad vms
 ```
-*** 
-Fill free to commit any issues met with the script with your setup or make a push commit to ameliorate the script, or if you notice any errors
-***
-Estimated install time :
-PFSense version : pfSense-CE-2.7.2
-Ansible version : core 2.14.3
-Terraform version : v1.8.4
-lxml version : 5.2.2
-pfsensible.core version : 0.6.1
+home network ── vmbr0 ── Proxmox ── vmbr10 ── OPNsense ─┬─ vmbr11           management  192.168.2.0/24
+                             UDP 51821 (WireGuard) ──┘   ├─ vmbr12, VLAN 10   GOAD        192.168.10.0/24
+                                                         └─ vmbr12, VLAN 20   attackers   192.168.20.0/24
+```
 
-***
-install time : 1h40 without iso downloads and template creation
-***
+| Guest | ID | RAM | Role |
+|---|---|---|---|
+| goad-opnsense | 900 | 1.5 GB | firewall, DHCP, DNS, WireGuard |
+| goad-provisioning | 901 | 512 MB + 1.5 GB swap | GOAD, Ansible, Terraform, Packer. Stop it after the install |
+| DC01, DC02, DC03 | set by Proxmox | 2 GB each | domain controllers, `.10` `.11` `.12` |
+| SRV02 | set by Proxmox | 2.5 GB | IIS, SQL Server, `.22` |
+| SRV03 | set by Proxmox | 2 GB | SQL Server, certificates, `.23` |
 
-Todo :
-- TODO, download GOAD and make a local copy to provisionning and edit post install, to avoid repo being broken after repo modification
-- Make the script be able to deploy other labs
-- AUtomate ovpn download
-- Check all variables that can be imported to the config
-- Remove duplicates from config, maybe
-- review firewall rules for vlan10 to disable internet acces after download
-- Delete provisionning vm after install
-- change goad user password in pfsense ansible playbook to make it interactive
-- Run the script with no iso download and template creation to determine the full install time depending on bandwith
-- edit bash modules/provisioning/scripts/destroy.sh to automaticaly generate the node name
-***
+- Lab machines can reach each other, the attack network, VPN clients and the internet.
+- They cannot reach your home network, the Proxmox host or OPNsense's web page.
+- `LAB_INTERNET=no` cuts their internet access. It is applied when OPNsense is created.
 
-# Note
-**Most important : when developing always use git, you wont regret it, i almost did**
+## Requirements
 
-You need internet access on your proxmox to install packages in pfsense.tf in /module/pfsense/ansible/scripts/pfsense.tf in the remote_exec block.
+- Proxmox VE 9 with internet access, run as root
+- **16 GB of RAM** with the sizes above (tight and slow), 32 GB with GOAD's defaults
+- About 200 GB of free VM storage, and 20 GB in `local` for the ISOs
+- A healthy disk: a bad block in a Windows template damages every server cloned from it
 
-The lxml python package is needed to be able to edit xml files with ansible. It is not present by default in pfsense and needs to be copied or installed on another FreeBSD 14 instance and then moved to to the pfsense virtual machine
-***
-**Huge thanks to [mayfly277](https://mayfly277.github.io/categories/proxmox/) for his documentation on installing the GOAD LAB**
+## Install
+
+```bash
+git clone https://github.com/tuxvador/PROXMOX_GOAD_AUTOINSTALL.git
+cd PROXMOX_GOAD_AUTOINSTALL
+nano goad.conf            # or put your changes in goad.local.conf
+./install.sh base         # network, user, OPNsense, container
+./install.sh templates    # Windows Server 2019 and 2016 (long)
+./install.sh lab          # the five servers (long)
+```
+
+Every step can be run again. `./install.sh` alone lists all steps.
+
+If the lab step stops, run `./install.sh shell`, select the instance with `use`, then `provision_lab`.
+
+## Attack from your own machine
+
+```bash
+ssh root@<proxmox> /root/PROXMOX_GOAD_AUTOINSTALL/install.sh vpn | sudo tee /etc/wireguard/goad.conf >/dev/null
+sudo chmod 600 /etc/wireguard/goad.conf
+sudo wg-quick up goad
+ping 192.168.10.1
+```
+
+The VPN listens on the Proxmox host's home address only. Do not forward its port on your router.
+
+## Memory
+
+The server sizes are the `GOAD_RAM_*` values in `goad.conf`. `GOAD_RAM_MAX` refuses a total that is too large.
+After changing them, run `./install.sh provisioner` before `./install.sh lab`.
+
+OPNsense documents 3 GB as its minimum. It runs here with 1.5 GB because the ready-made image needs no installer and the
+lab uses few of its features.
+
+## Secrets
+
+Keys and passwords are generated on the Proxmox host in `/root/.goad-lab` (root only), never in this repository.
+OPNsense's web page is `https://192.168.2.2` over the VPN: user `root`, password `FW_PASSWORD` in
+`/root/.goad-lab/secrets.env`.
+
+## Remove
+
+```bash
+./install.sh destroy      # lists what it will delete and asks first
+```
+
+It removes every guest in the `GOAD` pool, the bridges, the user and the secrets. The downloads in the ISO folder are kept.
+
+## Files
+
+| File | Role |
+|---|---|
+| `goad.conf` | all settings |
+| `lib/network.sh` | bridges, NAT, isolation from the home network |
+| `lib/pve-user.sh` | Proxmox pool, role and user, limited to the lab |
+| `lib/opnsense.sh`, `opnsense-config.py`, `opnsense-import.py` | firewall VM and its configuration |
+| `lib/provisioner.sh`, `lib/goad-ram.sh` | container, tools, GOAD's settings and memory sizes |
+| `lib/templates.sh` | Windows ISOs and Packer templates |
+| `lib/lab.sh` | GOAD's own installer |
+| `lib/destroy.sh` | removal |

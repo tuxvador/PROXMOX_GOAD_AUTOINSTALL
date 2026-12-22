@@ -150,6 +150,24 @@ network. Proxmox blocks the same ranges a second time, in case OPNsense itself i
 - SSH, from Proxmox: `ssh -i /root/.goad-lab/id_ed25519 root@192.168.2.2`
 - Console: `qm terminal 900` (leave with Ctrl+O).
 
+### The SSH key
+
+The installer makes its own key, on Proxmox, the first time a step needs secrets (`secrets()` in `lib/common.sh`):
+`ssh-keygen -t ed25519 -N '' -C goad-lab -f /root/.goad-lab/id_ed25519`. It is kept until `destroy` and never leaves
+Proxmox.
+
+| Where the public key goes | How |
+|---|---|
+| OPNsense, user `root` | `opnsense-config.py` writes it in `config.xml` (`authorizedkeys`), imported at the first boot |
+| Container 901 | `pct create --ssh-public-keys` |
+
+OPNsense's SSH listens on the management interface only (`192.168.2.2`), with root login and no password login, so
+only this key gets in. The scripts reach it through `on_fw` (`lib/common.sh`). OPNsense makes its own host keys at its
+first boot; they are saved in `/root/.goad-lab/known_hosts`, and the entry is removed when the VM is rebuilt.
+
+To log in from another computer, add its public key in the web page (**System → Access → Users → root**) or to
+`/root/.ssh/authorized_keys` in the container.
+
 ## Where config.xml is
 
 Only inside the VM: `/conf/config.xml` is the live configuration, and `/conf/backup/` keeps a copy of each earlier

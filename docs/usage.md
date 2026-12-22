@@ -69,13 +69,21 @@ not added to `/etc/hosts` on Kali: give the tools a domain controller as DNS ser
 # from Proxmox, through OPNsense (Proxmox has no route to the attack network)
 K=/root/.goad-lab/id_ed25519
 ssh -i $K -o ProxyCommand="ssh -i $K -W %h:%p root@192.168.2.2" kali@192.168.20.10
-# from your computer, VPN up: first add your public key, then run the step again
-ssh root@<proxmox> 'cat >> /root/.goad-lab/attack_keys' < ~/.ssh/id_ed25519.pub
+# from your computer, VPN up: first send your public key, then run the step again
+ssh-add -L                                    # the keys your ssh-agent holds: pick yours
+ssh-add -L | grep '<comment of your key>' | ssh root@<proxmox> 'cat >> /root/.goad-lab/attack_keys'
 ssh root@<proxmox> /root/PROXMOX_GOAD_AUTOINSTALL/install.sh attack
 ssh kali@192.168.20.10
 ```
 
+`ssh-add -L` prints the public half of each key loaded in your ssh-agent, so it works whatever the key's file is
+called, or if there is no `.pub` file. `The agent has no identities` means none is loaded: `ssh-add <your key file>`
+first. Without the `grep`, every key of the agent is sent. A key for the lab only is another way:
+`ssh-keygen -t ed25519 -f ~/.ssh/goad_kali -C goad-kali`, send `~/.ssh/goad_kali.pub` the same way, then
+`ssh -i ~/.ssh/goad_kali kali@192.168.20.10`.
+
 The step writes `~kali/.ssh/authorized_keys` each time: the lab key plus every key in `/root/.goad-lab/attack_keys`.
+To take a key away, delete its line there and run the step again.
 
 **RAM**: on a 16 GB host about 2.4 GB stayed available with the lab and Kali running. Keep the container stopped meanwhile.
 Kali does not start with Proxmox; `./install.sh stop` shuts it down with the lab, `./install.sh attack` starts it.
@@ -162,6 +170,7 @@ SSH to `192.168.2.10` over the VPN accepts only the lab's key, which stays on Pr
 | `id_ed25519`, `id_ed25519.pub` | SSH key for OPNsense and the container, made once by the installer ([opnsense.md](opnsense.md#the-ssh-key)) |
 | `known_hosts` | the identity keys of OPNsense and the container, saved at the first connection |
 | `goad-vpn.conf` | VPN profile of your computer |
+| `attack_keys` | public keys allowed to log in to Kali as `kali`, one per line, written by you ([An attack machine](#an-attack-machine-on-proxmox)) |
 
 ## Remove the lab
 

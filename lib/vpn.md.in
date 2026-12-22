@@ -70,7 +70,7 @@ Then open `https://@MGMT_NET@.2`, OPNsense's web page. The certificate warning i
 | @LAB_NET@.23 | SRV03 `braavos.essos.local` |
 | @MGMT_NET@.2 | OPNsense's web page |
 | @PROV_IP@ | provisioning container |
-| @ATTACK_NET@.10 | Kali attack machine, if made (`./install.sh attack`): `ssh kali@@ATTACK_NET@.10` once your key is in `/root/.goad-lab/attack_keys` |
+| @ATTACK_NET@.10 | Kali attack machine, if made (`./install.sh attack`): `ssh kali@@ATTACK_NET@.10` once your key is in `/root/.goad-lab/attack_keys` (`ssh-add -L \| ssh root@@PROXMOX@ 'cat >> /root/.goad-lab/attack_keys'`, then `./install.sh attack` again) |
 
 The servers exist after the `lab` step. Lab machines can also open connections to your computer at `@VPN_NET@.2`, which
 reverse shells need. **While you are connected, vulnerable machines can reach your computer**: disconnect when you are done.

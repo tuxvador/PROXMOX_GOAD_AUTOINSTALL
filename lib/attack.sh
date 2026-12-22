@@ -62,4 +62,5 @@ qm agent "$KALI_VMID" ping >/dev/null 2>&1 && echo "    guest agent answers" || 
 say "Kali is ready: $KALI_IP on the attack network"
 echo "    From Proxmox:  ssh -i $STATE/id_ed25519 -o ProxyCommand=\"ssh -i $STATE/id_ed25519 -W %h:%p root@$MGMT_NET.2\" kali@$KALI_IP"
 echo "    From your computer (VPN up): ssh kali@$KALI_IP, once your public key is in $keys and this step ran again"
+echo "      send it with: ssh-add -L | ssh root@<this host> 'cat >> $keys'"
 echo "    It does not start with Proxmox; './install.sh stop' shuts it down, './install.sh attack' starts it."

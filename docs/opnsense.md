@@ -137,7 +137,7 @@ OPNsense reads them from top to bottom and the first match decides. What no rule
 | Lab, Attack | allow DNS and ping to OPNsense |
 | Lab, Attack | allow each other and VPN clients |
 | Lab, Attack | block the rest of OPNsense and every private range |
-| Lab, Attack | allow the internet (lab: only if `LAB_INTERNET=yes`) |
+| Lab, Attack | allow the internet. The lab's rule is always there, switched off with `LAB_INTERNET=no`; `./install.sh internet yes\|no` switches it on the running OPNsense |
 
 The order matters: private ranges are blocked *before* the internet is allowed, so the lab cannot reach your home
 network. Proxmox blocks the same ranges a second time, in case OPNsense itself is taken over (see

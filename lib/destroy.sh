@@ -8,7 +8,7 @@ for m in json.load(sys.stdin).get("members",[]):
     if m["type"] in ("qemu","lxc"): print(m["type"],m["vmid"],m.get("name",""),"template" if m.get("template") else "")' || true)
 echo "This deletes, on $NODE:"; echo "${guests:-  no guests}" | sed 's/^/  /'
 echo "  bridges $WAN_BRIDGE $MGMT_BRIDGE $LAB_BRIDGE, user $PVE_USER, role $PVE_ROLE, pool $POOL, $STATE (keys, passwords)"
-if [ "${1:-}" != --yes ]; then read -rp "Type 'destroy' to continue: " a; [ "$a" = destroy ] || die "cancelled"; fi
+if [ "${1:-}" != --yes ]; then read -rp "Type 'destroy' to continue: " a || true; [ "$a" = destroy ] || die "cancelled"; fi
 # clones before templates: linked clones depend on them
 { grep -v ' template$' <<<"$guests" || true; grep ' template$' <<<"$guests" || true; } | while read -r type id _; do
     [ -n "$id" ] || continue

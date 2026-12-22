@@ -8,7 +8,7 @@
 | [configuration.md](configuration.md) | every setting of `goad.conf`, 16 GB and 32 GB sizes |
 | [downloads.md](downloads.md) | every download, its address and setting, replacing a dead link |
 | [opnsense.md](opnsense.md) | how the firewall is built, how its scripts work, rules, access, changes |
-| [usage.md](usage.md) | VPN, daily use, snapshots, credentials |
+| [usage.md](usage.md) | VPN, start and stop, snapshots, internet on/off, credentials |
 | [changes-on-hosts.md](changes-on-hosts.md) | what each step changes on Proxmox and how it is undone |
 | [troubleshooting.md](troubleshooting.md) | known problems and fixes |
 | [status.md](status.md) | what has been tested and what has not |

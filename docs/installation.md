@@ -41,5 +41,6 @@ Creates and configures the five servers, then sets their page files. Several hou
 connection does not stop it.
 
 ### 7. Afterwards
-1. Take snapshots: `./install.sh shell`, then `snapshot`.
-2. Stop the container: `pct stop 901`. Start it again for GOAD's console.
+1. Take a snapshot: `./install.sh snapshot` (named "clean").
+2. Stop the container: `pct stop 901`. The steps that need it start it again.
+3. Cut the lab's internet if you want: `./install.sh internet no`.

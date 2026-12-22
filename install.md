@@ -56,7 +56,13 @@ Other commands:
 |---|---|
 | `status` | lists the lab's guests, the free RAM and disk, and the progress of a step started with `--background` |
 | `check` | GOAD's own check of its tools and settings |
-| `shell` | GOAD's console, to start, stop, snapshot or reset the lab. From another computer: `ssh -t root@<proxmox> .../install.sh shell` |
+| `start` | starts OPNsense, then the domain controllers, then the other servers, and waits until each answers |
+| `stop` | shuts the servers down (domain controllers last), then OPNsense and the container. A server still running after 5 minutes is switched off |
+| `snapshot [name]` | stops the five servers, snapshots them together, and starts them again if they were running. Default name `clean`. Refuses a name already taken |
+| `revert [name]` | puts the five servers back to a snapshot (default `clean`) and starts the lab. Asks first: everything since is lost |
+| `snapshots [delete <name>]` | lists each server's snapshots, or deletes one on all of them |
+| `internet yes\|no` | switches the lab servers' internet on the running OPNsense, and records it in `goad.local.conf`. Without an argument it applies `LAB_INTERNET` |
+| `shell` | GOAD's console. From another computer: `ssh -t root@<proxmox> .../install.sh shell` |
 | `vpn` | prints the VPN profile of your computer. It holds a private key |
 | `destroy` | removes everything the installer created, after asking. See [Remove the lab](#remove-the-lab) |
 
@@ -67,7 +73,7 @@ Other commands:
 | `--background` | `base`, `templates`, `lab`, `all`, `swap` | runs the step as a service, which goes on after you log out |
 | `2019` or `2016` | `templates` | builds only that template. Without it, both |
 | a number | `status` | shows that many lines of the step's log (default 8), e.g. `status 40` |
-| `--yes` | `destroy` | does not ask. For scripts |
+| `--yes` | `destroy`, `revert` | does not ask. For scripts |
 
 Environment variables, written before the command:
 
@@ -115,11 +121,12 @@ Every step can be run again. What it does then:
 |---|---|
 | `network` | rewrites its files and rules with the current settings |
 | `user` | updates the role and resets the user's password to the one in `secrets.env` |
-| `opnsense` | leaves the existing VM alone: starts it if needed, checks the swap, writes the VPN profile and `vpn.md` again. To apply new OPNsense settings, remove the VM first ([docs/opnsense.md](docs/opnsense.md#change-something)) |
+| `opnsense` | leaves the existing VM alone: starts it if needed, checks the swap, applies `LAB_INTERNET`, writes the VPN profile and `vpn.md` again. To apply new OPNsense settings, remove the VM first ([docs/opnsense.md](docs/opnsense.md#change-something)) |
 | `provisioner` | installs what is missing or of another version, and writes GOAD's settings again (server sizes, template IDs) |
 | `templates` | skips a template that already exists. Downloads finished files only once and continues unfinished ones |
 | `lab` | continues from GOAD's recorded status: creates the servers if they are missing, runs the Ansible configuration if it did not finish. On an installed lab it only sets the page files again |
 | `swap` | sets the page files again |
+| `start`, `stop`, `internet` | only change what is not already in the wanted state |
 
 Passwords and keys are generated only once, so running a step again does not change them.
 

@@ -15,6 +15,11 @@
 | `over GOAD_RAM_MAX` | lower the `GOAD_RAM_*` sizes, or raise the limit if the host has the RAM |
 | GOAD stops during Ansible | common on small hosts. Run `./install.sh lab` again: it continues from GOAD's recorded status (servers created, or not) |
 | `GOAD stopped (instance ..., status ...)` | GOAD's own exit code is always 0, so `lab` reads the status GOAD saves in `workspace/<instance>/instance.json`. Run `lab` again to continue |
+| `the lab has no internet (LAB_INTERNET=no)` | `templates` and `lab` download through the lab network: `./install.sh internet yes`, then the step again |
+| After a Proxmox restart the servers run but nothing answers over the VPN | GOAD sets `onboot 1` on its servers, OPNsense has `onboot 0`: run `./install.sh start` |
+| `... already has a snapshot '...'` | choose another name, or `./install.sh snapshots delete <name>` |
+| `... has no snapshot '...'` | a server was added or rebuilt after the snapshot: `./install.sh snapshots` shows which ones have it |
+| A domain trust or a machine account breaks after a snapshot change by hand | revert all five servers together, with `./install.sh revert`, never one in Proxmox's web page |
 | A Windows server is very slow | check `free -m` on Proxmox. Stop the container after the install and give its RAM to SRV02 |
 | VPN connects but nothing answers | ping `192.168.10.1`, not `10.99.0.1`. Check that your computer has no other route to the same networks |
 | Windows evaluation expired | the ISOs are 180-day evaluations: rebuild the lab, or run `slmgr /rearm` on the server |

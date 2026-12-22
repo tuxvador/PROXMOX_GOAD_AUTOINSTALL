@@ -9,7 +9,7 @@ All settings are in `goad.conf`. Put your changes in `goad.local.conf`: it is re
 | `PVE_USER`, `PVE_ROLE`, `POOL` | Proxmox account and pool of the lab | `user` |
 | `WAN_*`, `MGMT_*`, `LAB_*`, `ATTACK_*` | bridges, VLANs and networks. Networks are the first three numbers | `network`, `opnsense` |
 | `VPN_NET`, `VPN_PORT` | WireGuard network and UDP port | `network`, `opnsense` |
-| `LAB_INTERNET` | internet access of the GOAD servers. Needed for the install | `opnsense`, at creation only |
+| `LAB_INTERNET` | internet access of the GOAD servers. Needed for the install | `./install.sh internet`, and `opnsense` |
 | `FW_*` | OPNsense: ID, RAM, disk, version, image checksum, mirror | `opnsense`, at creation only |
 | `PROV_*` | container: ID, address, RAM, swap, disk | `provisioner`, at creation only |
 | `GOAD_REPO`, `GOAD_REF` | GOAD version. Fixed to one commit so that upstream changes cannot break the install | `provisioner` |

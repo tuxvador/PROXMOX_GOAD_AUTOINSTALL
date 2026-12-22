@@ -15,13 +15,16 @@
 | `templates` | two VM templates | yes |
 | `templates` | Windows, VirtIO and scripts ISOs | no |
 | `lab` | five VMs | yes |
+| `snapshot` | snapshots of the five VMs (on their own disks) | yes, with the VMs |
+| `internet yes\|no` | the line `LAB_INTERNET=` in `goad.local.conf`, in the project folder | no: delete the file or the line |
 
 `/etc/network/interfaces`, other guests and other firewall rules are not modified. The lab's chains are placed first in
 `INPUT`, `FORWARD`, but only match the lab's bridges and the VPN port.
 
 ## OPNsense VM
 
-Complete configuration imported at the first boot, SSH key for `root`, swap file `/usr/swap0`.
+Complete configuration imported at the first boot, SSH key for `root`, swap file `/usr/swap0`. `internet` switches the
+rule "Lab: internet" on or off in that configuration.
 
 ## Container
 

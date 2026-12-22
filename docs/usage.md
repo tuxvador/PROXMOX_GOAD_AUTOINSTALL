@@ -32,13 +32,45 @@ while the lab runs: use your own computer over the VPN.
 
 ## GOAD's console
 
-`./install.sh shell` opens it. Useful commands: `list`, `use <instance>`, `status`, `start`, `stop`, `snapshot`,
-`reset`, `provision_lab`, `help`.
+`./install.sh shell` opens it. Useful commands: `list`, `use <instance>`, `status`, `provision_lab`, `help`.
+For starting, stopping and snapshots, prefer the steps above: they also handle OPNsense and keep the servers together.
 
 ## Start and stop
 
-Nothing starts with Proxmox. Start OPNsense first (`qm start 900`), then the servers, domain controllers first.
-Stop in the reverse order.
+```bash
+./install.sh start    # OPNsense, then the domain controllers, then the other servers; waits until each answers
+./install.sh stop     # the reverse, then the container: frees all the lab's RAM
+```
+
+OPNsense and the container do not start with Proxmox. GOAD sets `onboot 1` on its five servers: after a host restart they
+start without OPNsense, so run `./install.sh start`. The container is only needed for install steps and GOAD's console:
+those steps start it themselves.
+
+## Snapshots
+
+```bash
+./install.sh snapshot          # snapshot "clean" of the five servers
+./install.sh snapshot before-adcs
+./install.sh snapshots         # list them
+./install.sh revert            # back to "clean": asks first, then restarts the lab
+./install.sh revert before-adcs --yes
+./install.sh snapshots delete before-adcs
+```
+
+The five servers are snapshotted and reverted together, while they are stopped. The three domains trust each other and
+change machine passwords: putting back one server alone, or a snapshot of a running server, can break those links.
+A snapshot uses little disk at first and grows as the servers change.
+
+## Internet for the lab
+
+```bash
+./install.sh internet no     # the lab servers can no longer reach the internet
+./install.sh internet yes
+```
+
+It changes the rule "Lab: internet" on the running OPNsense, ends the connections already open, and writes the choice
+to `goad.local.conf`. The attack network keeps its internet access. `templates` and `lab` refuse to run while it is
+off.
 
 ## Secrets, in `/root/.goad-lab` on Proxmox
 

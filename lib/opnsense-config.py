@@ -18,9 +18,9 @@ ssh_key = base64.b64encode(env["SSH_PUBKEY"].strip().encode()).decode()
 rules = []
 
 
-def rule(iface, action, src, dst, descr, proto="any", port=""):
+def rule(iface, action, src, dst, descr, proto="any", port="", enabled=True):
     n = len(rules) + 1
-    rules.append(f"""<rule uuid="{uuid.uuid4()}"><enabled>1</enabled><statetype>keep</statetype><sequence>{n}</sequence>
+    rules.append(f"""<rule uuid="{uuid.uuid4()}"><enabled>{int(enabled)}</enabled><statetype>keep</statetype><sequence>{n}</sequence>
 <action>{action}</action><quick>1</quick><interfacenot>0</interfacenot><interface>{iface}</interface><direction>in</direction>
 <ipprotocol>inet</ipprotocol><protocol>{proto}</protocol><source_net>{src}</source_net><source_not>0</source_not><source_port/>
 <destination_net>{dst}</destination_net><destination_not>0</destination_not><destination_port>{port}</destination_port>
@@ -41,8 +41,8 @@ for iface, name, internet in (("opt1", "Lab", env["LAB_INTERNET"] == "yes"), ("o
     rule(iface, "block", iface, "(self)", f"{name}: nothing else on OPNsense")
     for net in PRIVATE:
         rule(iface, "block", iface, net, f"{name}: no other private network")
-    if internet:
-        rule(iface, "pass", iface, "any", f"{name}: internet")
+    # Always written, switched off with LAB_INTERNET=no: ./install.sh internet turns it on and off later.
+    rule(iface, "pass", iface, "any", f"{name}: internet", enabled=internet)
 
 
 def interface(key, dev, ip, bits, descr, extra=""):

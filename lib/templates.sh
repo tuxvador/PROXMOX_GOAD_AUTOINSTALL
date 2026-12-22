@@ -4,6 +4,7 @@
 . "$(dirname "$0")/common.sh"
 secrets
 ours "$PROV_VMID" || die "run './install.sh provisioner' first"
+prov_up; need_internet
 
 fetch() {   # fetch <file> <url>
     [ -f "$ISO_DIR/$1" ] && return

@@ -27,9 +27,13 @@ Last test: 22 December 2026, Proxmox VE 9.3.1, OPNsense 26.7, 16 GB host, GOAD 7
 | Memory during `lab` | at worst 762 MB of host RAM available and 27 MB of host swap used; no process killed |
 | `swap` after `lab` | each Windows server gets a page file equal to its RAM, then restarts |
 | `lab` stopped at GOAD's question | GOAD exits 0 anyway; `lab` now answers it and judges the result by the instance status |
+| The lab from a Linux computer over the VPN | the five servers answer; each domain's DNS names its controller; one user per domain logs in; a `north` user queries the `sevenkingdoms` controller through the trust |
+| `internet no` / `yes` | DC01 loses and gets back the internet (TCP to 1.1.1.1:443, HTTPS to github.com); the VPN still reaches the lab. A second run changes nothing; `templates` and `lab` refuse to run while it is off |
+| `LAB_INTERNET=no` in a new OPNsense configuration | the "Lab: internet" rule is written switched off, the attack network's stays on |
+| `snapshot` | the five servers shut down cleanly, are snapshotted, and start again: 1 min 45 s |
+| `revert` | a file written on DC01 after the snapshot is gone, logins in the three domains still work: 1 min 36 s. Without `--yes` and without an answer it cancels |
+| `stop` / `start` | stop: 44 s, 13 GB of RAM free afterwards; start: 1 min 45 s, logins work again, also through the trust. A second `stop` changes nothing |
 
 ## Not tested yet
 
-| What | Why it matters |
-|---|---|
-| `LAB_INTERNET=no` | only the rule generation exists |
+Nothing at the moment. GOAD's extensions (Exchange, ELK and others) are not covered: they need more RAM than a 16 GB host has.

@@ -48,7 +48,7 @@ if vm_exists "$FW_VMID"; then
     ours "$FW_VMID" || die "VM $FW_VMID exists and is not part of the lab: change FW_VMID"
     say "OPNsense VM $FW_VMID already exists, not created again (./install.sh destroy removes it)"
     qm status "$FW_VMID" | grep -q running || qm start "$FW_VMID"
-    wait_for 180 "SSH on OPNsense" on_fw true; add_swap; vpn_files; say "How to connect: $ROOT/vpn.md"; exit 0
+    wait_for 180 "SSH on OPNsense" on_fw true; add_swap; "$ROOT/lib/internet.sh"; vpn_files; say "How to connect: $ROOT/vpn.md"; exit 0
 fi
 ct_exists "$FW_VMID" && die "container $FW_VMID exists: change FW_VMID"
 

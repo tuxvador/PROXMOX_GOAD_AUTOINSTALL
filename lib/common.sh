@@ -34,6 +34,15 @@ SSH_OPTS=(-i "$STATE/id_ed25519" -o StrictHostKeyChecking=accept-new -o UserKnow
 on_fw()     { ssh "${SSH_OPTS[@]}" "root@$MGMT_NET.2" "$@"; }
 on_prov()   { pct exec "$PROV_VMID" -- env HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
 
+# The provisioning container is stopped when no install runs ('./install.sh stop'): start it when needed.
+prov_up() {
+    pct status "$PROV_VMID" | grep -q running && return 0
+    say "Start the provisioning container $PROV_VMID"; pct start "$PROV_VMID"
+    wait_for 60 "the container" on_prov true
+}
+# GOAD's installs download from the internet through the lab network.
+need_internet() { [ "$LAB_INTERNET" = yes ] || die "the lab has no internet (LAB_INTERNET=no): run './install.sh internet yes' first"; }
+
 wait_for() {   # wait_for <seconds> <what> <command...>
     local t=$1 what=$2; shift 2
     local end=$((SECONDS + t))

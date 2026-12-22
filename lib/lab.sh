@@ -3,6 +3,7 @@
 . "$(dirname "$0")/common.sh"
 secrets
 ours "$PROV_VMID" || die "run './install.sh provisioner' first"
+prov_up
 goad() {
     pct exec "$PROV_VMID" -- env HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM="${TERM:-xterm}" TF_VAR_pm_password="$PVE_PASSWORD" \
         TF_CLI_ARGS_apply=-auto-approve bash -c 'cd /root/GOAD && ./goad.sh "$@"' goad "$@"
@@ -19,6 +20,7 @@ install)
     # GOAD's exit code is always 0, even after a crash: judge by the status it records in the instance.
     # Running this step again continues an install that stopped.
     inst=$(instance); state=$(inst_status "$inst")
+    [ "$state" = installed ] || need_internet
     case "$state" in
     installed)                say "The lab is already installed ($inst)";;
     "ready for provisioning") say "Servers exist: continue with GOAD's Ansible configuration ($inst). Several hours"

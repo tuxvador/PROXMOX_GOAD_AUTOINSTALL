@@ -15,6 +15,12 @@ Usage: ./install.sh <step> [--background]
   status       what exists, and the progress of a step started with --background
   check        GOAD's own dependency check
   shell        GOAD's console (status, start, stop, snapshot, reset, provision_lab...)
+  start        OPNsense, then the domain controllers, then the other servers
+  stop         the servers, OPNsense and the container (frees all their RAM)
+  snapshot [name]     snapshot the five servers together (default name: clean)
+  revert [name]       put the five servers back to a snapshot (asks first; --yes to skip)
+  snapshots [delete <name>]   list the snapshots, or delete one
+  internet yes|no     internet for the lab servers, on the running OPNsense
   vpn          print the WireGuard profile for your attack machine
   destroy      remove everything the installer created
 
@@ -37,6 +43,8 @@ lab)         lib/lab.sh install;;
 all)         "./$(basename "$0")" base; lib/templates.sh; lib/lab.sh install;;
 check|shell|swap) lib/lab.sh "$1";;
 status)      lib/status.sh "${@:2}";;
+start|stop|snapshot|revert|snapshots) lib/power.sh "$@";;
+internet)    lib/internet.sh "${@:2}";;
 vpn)         cat /root/.goad-lab/goad-vpn.conf;;
 destroy)     lib/destroy.sh "${@:2}";;
 *)           usage; exit 1;;

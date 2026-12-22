@@ -145,8 +145,10 @@ network. Proxmox blocks the same ranges a second time, in case OPNsense itself i
 
 ## Access
 
-- Web page: `https://192.168.2.2` over the VPN, user `root`. The password is `FW_PASSWORD` in
-  `/root/.goad-lab/secrets.env` on Proxmox. The certificate is self-signed.
+- Web page: `https://192.168.2.2` over the VPN, user `root`. The certificate is self-signed. The password is
+  `FW_PASSWORD` in `/root/.goad-lab/secrets.env` on Proxmox, generated at install time and kept until `destroy`. To
+  read it: `grep FW_PASSWORD /root/.goad-lab/secrets.env` on Proxmox, or from your computer
+  `ssh root@<proxmox> grep FW_PASSWORD /root/.goad-lab/secrets.env`.
 - SSH, from Proxmox: `ssh -i /root/.goad-lab/id_ed25519 root@192.168.2.2`
 - Console: `qm terminal 900` (leave with Ctrl+O).
 

@@ -120,7 +120,8 @@ Keys and passwords are generated on the Proxmox host in `/root/.goad-lab` (root 
 | `id_ed25519` | the SSH key for OPNsense and the container, made by the installer |
 | `goad-vpn.conf` | your VPN profile |
 
-- OPNsense's web page: `https://192.168.2.2` over the VPN, user `root`, password `FW_PASSWORD` in `secrets.env`.
+- OPNsense's web page: `https://192.168.2.2` over the VPN, user `root`, password `FW_PASSWORD` in `secrets.env`. Read it
+  on Proxmox with `grep FW_PASSWORD /root/.goad-lab/secrets.env`.
 - OPNsense over SSH, from Proxmox: `ssh -i /root/.goad-lab/id_ed25519 root@192.168.2.2`. It accepts this key only.
 - OPNsense's configuration exists only inside the VM, in `/conf/config.xml`
   ([docs/opnsense.md](docs/opnsense.md)).

@@ -108,7 +108,7 @@ SSH to `192.168.2.10` over the VPN accepts only the lab's key, which stays on Pr
 
 | File | Content |
 |---|---|
-| `secrets.env` | OPNsense password, `goad@pve` password, WireGuard keys |
+| `secrets.env` | `FW_PASSWORD` (OPNsense's `root`), `PVE_PASSWORD` (`goad@pve`), WireGuard keys. Read one value: `grep FW_PASSWORD /root/.goad-lab/secrets.env` |
 | `id_ed25519`, `id_ed25519.pub` | SSH key for OPNsense and the container, made once by the installer ([opnsense.md](opnsense.md#the-ssh-key)) |
 | `known_hosts` | the identity keys of OPNsense and the container, saved at the first connection |
 | `goad-vpn.conf` | VPN profile of your computer |

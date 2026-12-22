@@ -39,7 +39,7 @@ OPNsense nano image --> disk-+         ^
 ### 1. Look for an existing VM
 
 If VM 900 exists and carries the `goad-lab` tag, the script does not build it again: it starts it if needed, checks
-the swap, writes the VPN files again and stops there. If the VM exists without that tag, it is not ours, and the script refuses to touch it.
+the swap, applies the internet settings, the tags and the boot order, writes the VPN files again and stops there. If the VM exists without that tag, it is not ours, and the script refuses to touch it.
 
 ### 2. Get the image
 
@@ -150,6 +150,19 @@ network. Proxmox blocks the same ranges a second time, in case OPNsense itself i
 - SSH, from Proxmox: `ssh -i /root/.goad-lab/id_ed25519 root@192.168.2.2`
 - Console: `qm terminal 900` (leave with Ctrl+O).
 
+## Where config.xml is
+
+Only inside the VM: `/conf/config.xml` is the live configuration, and `/conf/backup/` keeps a copy of each earlier
+version (one per change, also when `internet` switches the rule). Proxmox has no copy: `opnsense.sh` writes it to a
+temporary folder in `/root/.goad-lab/`, puts it on the CD, and deletes both after the import, because it holds the
+WireGuard keys and the password hash.
+
+```bash
+ssh -i /root/.goad-lab/id_ed25519 root@192.168.2.2 cat /conf/config.xml    # from Proxmox: holds secrets
+```
+
+In the web page: **System → Configuration → Backups** downloads it, or puts an earlier version back.
+
 ## Change something
 
 **In the web page:** changes stay until the VM is rebuilt.
@@ -183,8 +196,9 @@ rule("opt1",    "pass", "opt1", "any", "Lab: web only", "TCP",     "443")
 **Newer OPNsense:** change `FW_VERSION` and `FW_SHA256` (published next to the image, for the `.img.bz2` file). Check
 the import: a new version may word its console questions differently.
 
-**Cut the lab's internet access after the install:** in the web page, open the firewall rules, disable `Lab: internet`
-and apply.
+**Cut the lab's internet access after the install:** `./install.sh internet no` (see [usage.md](usage.md)). Switching
+`Lab: internet` in the web page works too, but the next install step or `./install.sh internet` sets it back to
+`goad.conf`.
 
 **Add a VPN client:** create a key pair (`wg genkey | tee key | wg pubkey`), add a peer in the WireGuard page with the
 next address (`10.99.0.3/32`), and select it in the `goad` instance. Copy the first profile and change its key and address.

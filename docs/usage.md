@@ -89,6 +89,20 @@ settings say, also after a failure or Ctrl-C. The rest of the time the lab has t
 It changes the rule "Lab: internet" on the running OPNsense, ends the connections already open, and writes
 `LAB_INTERNET_INSTALLED` in `goad.conf`. The attack network keeps its internet access.
 
+## The provisioning container
+
+Container 901 (`192.168.2.10`) holds GOAD, Ansible, Terraform and Packer. Enter it from Proxmox:
+
+```bash
+pct enter 901                          # on Proxmox
+ssh -t root@<proxmox> pct enter 901    # from your computer, in one command
+./install.sh shell                     # GOAD's console instead of a shell
+```
+
+GOAD is in `/root/GOAD`, its settings and Python environment in `/root/.goad` (`. /root/.goad/.venv/bin/activate`),
+the lab's instance in `/root/GOAD/workspace/<instance>/`. Add `/usr/local/bin` to `PATH` for `terraform` and `packer`.
+SSH to `192.168.2.10` over the VPN accepts only the lab's key, which stays on Proxmox.
+
 ## Secrets, in `/root/.goad-lab` on Proxmox
 
 | File | Content |

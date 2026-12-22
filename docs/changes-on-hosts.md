@@ -15,6 +15,9 @@
 | `templates` | two VM templates | yes |
 | `templates` | Windows, VirtIO and scripts ISOs | no |
 | `lab` | five VMs | yes |
+| `lab` with `PROV_AFTER_INSTALL=destroy` | removes container 901 | - |
+| `attack` | VM 902, in the pool `GOAD` | yes |
+| `attack` | Kali's cloud image `.tar.xz` in the ISO folder; its disk is unpacked in `/var/tmp/goad-kali.*` while the VM is made, then deleted | no (the image) |
 | `opnsense`, `lab`, `onboot` | the guests' "start at boot" and start order (`LAB_ONBOOT`) | yes, with the guests |
 | `templates`, `lab`, `onboot` | the guests' tags: `goad-lab` and a role tag (Packer and Terraform create them without tags) | yes, with the guests |
 | `snapshot` | snapshots of the five VMs (on their own disks) | yes, with the VMs |
@@ -33,6 +36,12 @@ rule "Lab: internet" on or off in that configuration.
 
 Debian packages, Terraform and Packer in `/usr/local/bin`, GOAD in `/root/GOAD`, its Python environment and settings in
 `/root/.goad`. The settings file holds the `goad@pve` password and is readable by root only.
+
+## Attack machine
+
+cloud-init: user `kali` with the lab key, fixed address, OPNsense as DNS. Then the guest agent, `KALI_PACKAGES`, a swap
+file `/swapfile` the size of its RAM, and `~kali/.ssh/authorized_keys` rewritten from the lab key and `attack_keys` on
+each run. No lab names in `/etc/hosts`.
 
 ## GOAD servers
 

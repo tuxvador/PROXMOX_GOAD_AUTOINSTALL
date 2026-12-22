@@ -48,8 +48,38 @@ These are the default addresses (`LAB_NET` in `goad.conf`); `vpn.md` has them wi
 
 ## An attack machine on Proxmox
 
-Create a VM or container on `vmbr12` with VLAN tag 20. It gets its address by DHCP. A 16 GB host has no RAM left for it
-while the lab runs: use your own computer over the VPN.
+```bash
+./install.sh attack                 # creates Kali, or starts it and updates its keys and tools
+./install.sh attack --background    # the first time takes 15 to 30 minutes
+```
+
+The step downloads Kali's cloud image (`KALI_URL`, checked with `KALI_SHA256`, kept in the ISO folder), makes it into
+VM 902 `goad-kali` on the attack network (`vmbr12`, VLAN 20) at `KALI_IP` (`192.168.20.10`), with 2 GB of RAM and a
+2 GB swap file. cloud-init creates the user `kali` (sudo without password, SSH key only); the step then installs the
+guest agent and `KALI_PACKAGES` (`kali-linux-headless`: nxc, impacket, responder, certipy, bloodhound-python...).
+With `ATTACK_AFTER_INSTALL=yes` the lab install ends with this step.
+
+It reaches the lab, the VPN clients and the internet, but not your home network. DNS is OPNsense's; the lab's names are
+not added to `/etc/hosts` on Kali: give the tools a domain controller as DNS server (`-dns-ip 192.168.10.10`,
+`-ns 192.168.10.10`...) or use addresses.
+
+**Log in**
+
+```bash
+# from Proxmox, through OPNsense (Proxmox has no route to the attack network)
+K=/root/.goad-lab/id_ed25519
+ssh -i $K -o ProxyCommand="ssh -i $K -W %h:%p root@192.168.2.2" kali@192.168.20.10
+# from your computer, VPN up: first add your public key, then run the step again
+ssh root@<proxmox> 'cat >> /root/.goad-lab/attack_keys' < ~/.ssh/id_ed25519.pub
+ssh root@<proxmox> /root/PROXMOX_GOAD_AUTOINSTALL/install.sh attack
+ssh kali@192.168.20.10
+```
+
+The step writes `~kali/.ssh/authorized_keys` each time: the lab key plus every key in `/root/.goad-lab/attack_keys`.
+
+**RAM**: on a 16 GB host about 2.4 GB stayed available with the lab and Kali running. Keep the container stopped meanwhile.
+Kali does not start with Proxmox; `./install.sh stop` shuts it down with the lab, `./install.sh attack` starts it.
+It is not in the snapshots of the five servers: snapshot it alone with `qm snapshot 902 <name>`.
 
 ## GOAD's console
 
@@ -71,7 +101,7 @@ start with Proxmox: it is only needed for install steps and GOAD's console, whic
 ## Tags
 
 Every guest of the lab has the tag `goad-lab`, plus one for its role: `goad-firewall`, `goad-provisioning`,
-`goad-template`, `goad-dc` or `goad-server`. In Proxmox's web page, filter the tree by tag. `templates` and `lab`
+`goad-template`, `goad-dc`, `goad-server` or `goad-attack`. In Proxmox's web page, filter the tree by tag. `templates` and `lab`
 set them; `./install.sh onboot` sets them again.
 
 ## Snapshots

@@ -18,6 +18,7 @@ rebuilt lab does not download them again.
 | Terraform | `HASHICORP_URL`, `TERRAFORM_VERSION` | releases.hashicorp.com | 27 MB | `provisioner` | HashiCorp's SHA-256 list |
 | Packer | `HASHICORP_URL`, `PACKER_VERSION` | releases.hashicorp.com | 15 MB | `provisioner` | HashiCorp's SHA-256 list |
 | GOAD | `GOAD_REPO`, `GOAD_REF` | github.com | 0.2 GB | `provisioner` | fixed Git commit |
+| Kali cloud image (generic cloud, amd64) | `KALI_URL`, `KALI_VERSION` | kali.download | 0.25 GB (25 GB sparse disk, about 1 GB used) | `attack` | SHA-256 in `KALI_SHA256` (from the folder's `SHA256SUMS`) |
 
 The full address of the versioned files is built by the scripts:
 
@@ -37,6 +38,7 @@ These come from the tools' standard sources and have no setting here.
 |---|---|---|
 | Debian 13 container template (`PROV_TEMPLATE`) | Proxmox's template list (`pveam`) | `provisioner` |
 | Debian packages | Debian's mirrors | `provisioner` |
+| Kali packages (`KALI_PACKAGES`, the guest agent) | http.kali.org, by Kali itself | `attack` |
 | Python packages, Ansible included | pypi.org, list in GOAD's `requirements_311.yml` | `provisioner` |
 | Ansible collections | galaxy.ansible.com, often slow | `provisioner` |
 | Packer's Proxmox plugin | github.com | `templates` |

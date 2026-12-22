@@ -22,10 +22,11 @@ Usage: ./install.sh <step> [--background]
   snapshots [delete <name>]   list the snapshots, or delete one
   internet [yes|no]   internet once installed (LAB_INTERNET_INSTALLED), on the running OPNsense
   onboot       tags of the lab guests, and LAB_ONBOOT: start OPNsense, then the servers, with Proxmox (done by lab)
+  attack       Kali without a desktop on the attack network (KALI_* in goad.conf; not part of "all")
   vpn          print the WireGuard profile for your attack machine
   destroy      remove everything the installer created
 
---background (base, templates, lab, all, swap): the step goes on after you log out.
+--background (base, templates, lab, all, swap, attack): the step goes on after you log out.
 EOF
 }
 set -e
@@ -46,6 +47,7 @@ check|shell|swap) lib/lab.sh "$1";;
 status)      lib/status.sh "${@:2}";;
 start|stop|snapshot|revert|snapshots|onboot) lib/power.sh "$@";;
 internet)    lib/internet.sh "${@:2}";;
+attack)      lib/attack.sh;;
 vpn)         cat /root/.goad-lab/goad-vpn.conf;;
 destroy)     lib/destroy.sh "${@:2}";;
 *)           usage; exit 1;;

@@ -46,9 +46,10 @@ Run them in this order. `provisioner`, `templates` and `lab` stop with an explan
 | `provisioner` | the container with GOAD, Ansible, Terraform and Packer, and GOAD's settings | 3 to 10 min | `opnsense` running |
 | **`base`** | `network`, `user`, `opnsense`, `provisioner` | about 10 min | - |
 | `templates` | Windows Server 2019 and 2016 templates, built with Packer | about 25 min, plus a 14 GB download | `provisioner` |
-| `lab` | GOAD's five servers (Terraform), Active Directory (Ansible), then the page files (`swap`) | several hours | `templates` |
+| `lab` | GOAD's five servers (Terraform), Active Directory (Ansible), the page files (`swap`), then `ATTACK_AFTER_INSTALL` and `PROV_AFTER_INSTALL` | several hours | `templates` |
 | **`all`** | `base`, `templates`, `lab` | several hours | - |
 | `swap` | sets each server's Windows page file to the size of its RAM, and restarts it | a few min | `lab` |
+| `attack` | Kali without a desktop on the attack network, VM 902 at `192.168.20.10` (not part of `all`, unless `ATTACK_AFTER_INSTALL=yes`) | 15 to 30 min, plus a 250 MB download | `opnsense` running |
 
 Other commands:
 
@@ -57,11 +58,11 @@ Other commands:
 | `status` | lists the lab's guests, the free RAM and disk, and the progress of a step started with `--background` |
 | `check` | GOAD's own check of its tools and settings |
 | `start` | starts OPNsense, then the domain controllers, then the other servers, and waits until each answers |
-| `stop` | shuts the servers down (domain controllers last), then OPNsense and the container. A server still running after 5 minutes is switched off |
+| `stop` | shuts the servers down (domain controllers last), then the attack machine, OPNsense and the container. A server still running after 5 minutes is switched off |
 | `snapshot [name]` | stops the five servers, snapshots them together, and starts them again if they were running. Default name `clean`. Refuses a name already taken |
 | `revert [name]` | puts the five servers back to a snapshot (default `clean`) and starts the lab. Asks first: everything since is lost |
 | `snapshots [delete <name>]` | lists each server's snapshots, or deletes one on all of them |
-| `onboot` | tags every lab guest (`goad-lab`, plus `goad-firewall`, `goad-provisioning`, `goad-template`, `goad-dc` or `goad-server`), then applies `LAB_ONBOOT`: Proxmox starts OPNsense, then the domain controllers, then the other servers at boot, and stops them in reverse. `lab` does both, `templates` the tags, `opnsense` the boot order |
+| `onboot` | tags every lab guest (`goad-lab`, plus `goad-firewall`, `goad-provisioning`, `goad-template`, `goad-dc`, `goad-server` or `goad-attack`), then applies `LAB_ONBOOT`: Proxmox starts OPNsense, then the domain controllers, then the other servers at boot, and stops them in reverse. `lab` does both, `templates` the tags, `opnsense` the boot order |
 | `internet yes\|no` | sets `LAB_INTERNET_INSTALLED` (internet once installed) in `goad.conf` and applies it on the running OPNsense. `yes` is refused if `LAB_INTERNET=no`. Without an argument it applies the settings |
 | `shell` | GOAD's console. From another computer: `ssh -t root@<proxmox> .../install.sh shell` |
 | `vpn` | prints the VPN profile of your computer. It holds a private key |
@@ -135,12 +136,12 @@ Passwords and keys are generated only once, so running a step again does not cha
 
 | Where | What |
 |---|---|
-| `/root/.goad-lab/` (mode 700) | `secrets.env` (passwords, VPN keys), `id_ed25519` (SSH key for OPNsense and the container), `goad-vpn.conf` (VPN profile), `logs/` |
+| `/root/.goad-lab/` (mode 700) | `secrets.env` (passwords, VPN keys), `id_ed25519` (SSH key for OPNsense and the container), `goad-vpn.conf` (VPN profile), `logs/`, `attack_keys` (your public keys for Kali, written by you) |
 | `vpn.md`, in the project folder | how to connect, with this lab's addresses. Ignored by git |
 | `/etc/network/interfaces.d/goad-lab` | the three bridges |
 | `/usr/local/sbin/goad-lab-firewall` | the isolation rules, applied when the bridges come up |
-| `ISO_DIR` (`/var/lib/vz/template/iso`) | the OPNsense image, Windows ISOs, drivers |
-| Proxmox | VM 900, container 901, the templates and servers, all in the pool `GOAD` and tagged `goad-lab`; user `goad@pve` |
+| `ISO_DIR` (`/var/lib/vz/template/iso`) | the OPNsense image, Windows ISOs, drivers, Kali's cloud image |
+| Proxmox | VM 900, container 901, the templates and servers, VM 902 (attack machine, if made), all in the pool `GOAD` and tagged `goad-lab`; user `goad@pve` |
 
 Details, and how each change is undone: [docs/changes-on-hosts.md](docs/changes-on-hosts.md).
 

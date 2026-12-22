@@ -17,6 +17,10 @@ no/yes) die "LAB_INTERNET_INSTALLED=yes is not possible with LAB_INTERNET=no (th
 *)      die "LAB_INTERNET and LAB_INTERNET_INSTALLED must be yes or no (now '$LAB_INTERNET' and '$LAB_INTERNET_INSTALLED')";;
 esac
 
+ATTACK_AFTER_INSTALL=${ATTACK_AFTER_INSTALL:-no}; PROV_AFTER_INSTALL=${PROV_AFTER_INSTALL:-keep}
+case "$ATTACK_AFTER_INSTALL" in yes|no) ;; *) die "ATTACK_AFTER_INSTALL must be yes or no (now '$ATTACK_AFTER_INSTALL')";; esac
+case "$PROV_AFTER_INSTALL" in keep|stop|destroy) ;; *) die "PROV_AFTER_INSTALL must be keep, stop or destroy (now '$PROV_AFTER_INSTALL')";; esac
+
 [ "$(id -u)" = 0 ] && command -v pveversion >/dev/null || die "run this as root on the Proxmox host"
 
 # Secrets are generated once and kept, so every step can be run again.
@@ -42,6 +46,7 @@ on_prov()   { pct exec "$PROV_VMID" -- env HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-
 
 # The provisioning container is stopped when no install runs ('./install.sh stop'): start it when needed.
 prov_up() {
+    ct_exists "$PROV_VMID" || die "no provisioning container $PROV_VMID (removed by PROV_AFTER_INSTALL=destroy?): run './install.sh provisioner'"
     pct status "$PROV_VMID" | grep -q running && return 0
     say "Start the provisioning container $PROV_VMID"; pct start "$PROV_VMID"
     wait_for 60 "the container" on_prov true
@@ -56,14 +61,14 @@ internet_for_install() {
     trap 'exit 130' INT TERM HUP
 }
 
-# "id name" of each lab server, domain controllers first.
+# "id name" of each lab server, domain controllers first (not OPNsense, not the attack machine).
 servers() {
     pvesh get "/pools/$POOL" --output-format json | python3 -c '
 import json, sys
-fw = int(sys.argv[1])
+fw, kali = int(sys.argv[1]), int(sys.argv[2])
 rows = [(m.get("name", ""), m["vmid"]) for m in json.load(sys.stdin).get("members", [])
-        if m["type"] == "qemu" and not m.get("template") and m["vmid"] != fw]
-for name, vmid in sorted(rows, key=lambda r: (not r[0].upper().startswith("DC"), r[0])): print(vmid, name)' "$FW_VMID"
+        if m["type"] == "qemu" and not m.get("template") and m["vmid"] not in (fw, kali)]
+for name, vmid in sorted(rows, key=lambda r: (not r[0].upper().startswith("DC"), r[0])): print(vmid, name)' "$FW_VMID" "$KALI_VMID"
 }
 dcs()    { servers | awk 'toupper($2) ~ /^DC/'; }
 others() { servers | awk 'toupper($2) !~ /^DC/'; }
@@ -73,11 +78,12 @@ others() { servers | awk 'toupper($2) !~ /^DC/'; }
 tag_lab() {
     local id n
     qm set "$FW_VMID" --tags "goad-lab;goad-firewall" >/dev/null
-    pct set "$PROV_VMID" --tags "goad-lab;goad-provisioning" >/dev/null
+    ! ct_exists "$PROV_VMID" || pct set "$PROV_VMID" --tags "goad-lab;goad-provisioning" >/dev/null
+    ! ours "$KALI_VMID" || qm set "$KALI_VMID" --tags "goad-lab;goad-attack" >/dev/null
     templates | while read -r id n; do [ -z "$id" ] || qm set "$id" --tags "goad-lab;goad-template" >/dev/null; done
     dcs       | while read -r id n; do [ -z "$id" ] || qm set "$id" --tags "goad-lab;goad-dc" >/dev/null; done
     others    | while read -r id n; do [ -z "$id" ] || qm set "$id" --tags "goad-lab;goad-server" >/dev/null; done
-    echo "    tags: goad-lab, and goad-firewall, goad-provisioning, goad-template, goad-dc or goad-server"
+    echo "    tags: goad-lab, and goad-firewall, goad-provisioning, goad-attack, goad-template, goad-dc or goad-server"
 }
 # "id name" of the Windows templates in the pool.
 templates() {

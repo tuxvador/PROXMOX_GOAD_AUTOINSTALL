@@ -2,7 +2,7 @@
 # Run one install step as a service, so it goes on when you log out. Usage: background.sh <step> [options]
 . "$(dirname "$0")/common.sh"
 step=$1
-case "$step" in base|templates|lab|all|swap) ;; *) die "--background is for base, templates, lab, all and swap";; esac
+case "$step" in base|templates|lab|all|swap|attack) ;; *) die "--background is for base, templates, lab, all, swap and attack";; esac
 running=$(systemctl show -p Description --value "$BG_UNIT.service")
 ! systemctl is-active --quiet "$BG_UNIT" || die "'$running' is still running: see ./install.sh status"
 mkdir -p "$LOG_DIR"; chmod 700 "$STATE" "$LOG_DIR"

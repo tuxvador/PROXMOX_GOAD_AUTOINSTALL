@@ -8,7 +8,7 @@
 | WAN `10.0.0.0/30` | `vmbr10` | `10.0.0.1` | `10.0.0.2` | link between Proxmox and OPNsense |
 | Management `192.168.2.0/24` | `vmbr11` | `.1` | `.2` | container `.10`, OPNsense's web page |
 | Lab `192.168.10.0/24` | `vmbr12`, VLAN 10 | none | `.1` | the GOAD servers |
-| Attack `192.168.20.0/24` | `vmbr12`, VLAN 20 | none | `.1` | attack machines running on Proxmox |
+| Attack `192.168.20.0/24` | `vmbr12`, VLAN 20 | none | `.1` | attack machines running on Proxmox: Kali at `.10` (`./install.sh attack`) |
 | VPN `10.99.0.0/24` | WireGuard | - | `.1` | your own computer, `.2` |
 
 Proxmox has no address in the lab and attack networks, so the lab cannot talk to it directly.
@@ -64,6 +64,7 @@ and change the keys.
 | DC01, DC02, DC03 | given by Proxmox | 2 | 2048 MB | 2048 MB page file |
 | SRV02 | given by Proxmox | 2 | 2560 MB | 2560 MB page file |
 | SRV03 | given by Proxmox | 2 | 2048 MB | 2048 MB page file |
+| goad-kali (VM, optional) | 902 | 2 | 2048 MB | 2048 MB file |
 
 Swap equals RAM on every machine except the container, which has more because Ansible needs it.
 Swap keeps a full machine from crashing. It does not make the lab fit on a smaller host: every machine's RAM is still

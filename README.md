@@ -26,6 +26,7 @@ home network ── vmbr0 ── Proxmox ── vmbr10 ── OPNsense ─┬─
 | DC01, DC02, DC03 | set by Proxmox | 2 GB each | domain controllers `sevenkingdoms.local`, `north.sevenkingdoms.local`, `essos.local`, at `.10` `.11` `.12` | `goad-lab`, `goad-dc` |
 | SRV02 | set by Proxmox | 2.5 GB | IIS, SQL Server, `.22` | `goad-lab`, `goad-server` |
 | SRV03 | set by Proxmox | 2 GB | SQL Server, certificates, `.23` | `goad-lab`, `goad-server` |
+| goad-kali (optional, `./install.sh attack`) | 902 | 2 GB + 2 GB swap | Kali without a desktop, `192.168.20.10` on the attack network | `goad-lab`, `goad-attack` |
 
 Every Windows server has a page file as large as its RAM. All guests are in the Proxmox pool `GOAD`.
 
@@ -88,6 +89,7 @@ tools need them: add the lab's servers to `/etc/hosts` once, as shown in
 ./install.sh snapshots            # list them; "snapshots delete <name>" removes one
 ./install.sh internet no|yes      # the installed lab's internet, on the running OPNsense
 ./install.sh shell                # GOAD's own console
+./install.sh attack               # Kali without a desktop on the attack network (creates it, or starts it)
 ```
 
 - **Start at boot** (`LAB_ONBOOT=yes`): Proxmox starts OPNsense first, the domain controllers 60 seconds later, then the
@@ -98,7 +100,11 @@ tools need them: add the lab's servers to `/etc/hosts` once, as shown in
   `LAB_INTERNET_INSTALLED` says whether it stays on once the lab is installed; it cannot be `yes` when `LAB_INTERNET=no`.
   `templates` and `lab` turn it on while they run, then set it back. `internet no|yes` changes `LAB_INTERNET_INSTALLED`
   in `goad.conf`.
-- **The container**: `pct enter 901` on Proxmox. GOAD is in `/root/GOAD`.
+- **The container**: `pct enter 901` on Proxmox. GOAD is in `/root/GOAD`. `PROV_AFTER_INSTALL` (`keep`, `stop` or
+  `destroy`) says what becomes of it when the lab install ends.
+- **Attack machine**: `./install.sh attack` makes Kali's cloud image into VM 902 with `kali-linux-headless`, at
+  `192.168.20.10`. `ATTACK_AFTER_INSTALL=yes` creates it at the end of the lab install. It does not start with Proxmox;
+  `stop` shuts it down. SSH from your computer over the VPN: [docs/usage.md](docs/usage.md#an-attack-machine-on-proxmox).
 
 More: [docs/usage.md](docs/usage.md).
 
@@ -154,6 +160,8 @@ and the secrets. The downloads in the ISO folder are kept. Every change made on 
 | `lib/provisioner.sh`, `lib/goad-ram.sh` | container, tools, GOAD's settings and memory sizes |
 | `lib/templates.sh` | Windows ISOs and Packer templates |
 | `lib/lab.sh` | GOAD's own installer, page files |
+| `lib/after-install.sh` | the end of the lab install: `ATTACK_AFTER_INSTALL`, `PROV_AFTER_INSTALL` |
+| `lib/attack.sh` | the Kali attack machine |
 | `lib/power.sh` | start, stop, snapshots, start at boot |
 | `lib/internet.sh` | the lab's internet on the running OPNsense |
 | `lib/background.sh`, `lib/status.sh` | `--background` and `status` |

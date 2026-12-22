@@ -14,6 +14,9 @@ All settings are in `goad.conf`, the only settings file: change the values there
 | `LAB_ONBOOT` | `yes`: OPNsense, then the domain controllers, then the other servers start with Proxmox | `./install.sh onboot`, `opnsense`, `lab` |
 | `FW_*` | OPNsense: ID, RAM, disk, version, image checksum, mirror | `opnsense`, at creation only |
 | `PROV_*` | container: ID, address, RAM, swap, disk | `provisioner`, at creation only |
+| `PROV_AFTER_INSTALL` | what the end of the lab install does with the container: `keep` (default), `stop` (frees its 512 MB) or `destroy` (also frees its 12 GB of disk, but GOAD's state goes with it: `check`, `shell`, `swap` and any change through GOAD then need a new install) | `lab`, `all` |
+| `KALI_*` | attack machine: ID, name, address, RAM (and as much swap), cores, disk, packages, image version, address and checksum | `attack`, at creation only (packages: every run) |
+| `ATTACK_AFTER_INSTALL` | `yes`: the lab install ends by creating the attack machine | `lab`, `all` |
 | `GOAD_REPO`, `GOAD_REF` | GOAD version. Fixed to one commit so that upstream changes cannot break the install | `provisioner` |
 | `COMMUNITY_GENERAL_VERSION` | version of an Ansible collection that GOAD does not fix itself | `provisioner` |
 | `TERRAFORM_VERSION`, `PACKER_VERSION` | tool versions, checked against HashiCorp's checksums | `provisioner` |

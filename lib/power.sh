@@ -51,6 +51,7 @@ start)
     say "Lab started. The container $PROV_VMID is only needed for installs: it stays as it is";;
 stop)
     stop_servers
+    say "Attack machine"; running "$KALI_VMID" && { echo "    shut down"; qm shutdown "$KALI_VMID" --timeout 120 --forceStop 1; }
     say "OPNsense";  running "$FW_VMID" && { echo "    shut down"; qm shutdown "$FW_VMID" --timeout 180 --forceStop 1; }
     say "Container"; pct status "$PROV_VMID" 2>/dev/null | grep -q running && { echo "    shut down"; pct shutdown "$PROV_VMID" --timeout 60 --forceStop 1; }
     say "Lab stopped";;

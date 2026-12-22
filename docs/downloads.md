@@ -43,7 +43,7 @@ These come from the tools' standard sources and have no setting here.
 | Terraform's Proxmox provider | registry.terraform.io | `lab` |
 | Windows features, SQL Server and other lab software | Microsoft and others, chosen by GOAD's Ansible roles | `lab` |
 
-The last row is downloaded by the Windows servers themselves. This is why `LAB_INTERNET=yes` is needed during the install.
+The last row is downloaded by the Windows servers themselves. This is why `LAB_INTERNET=yes` is needed: `templates` and `lab` turn the lab's internet on while they run.
 
 ## When an address stops working
 

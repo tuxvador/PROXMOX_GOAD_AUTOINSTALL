@@ -19,7 +19,7 @@ first boot.
 | `lib/opnsense-config.py` | prints a complete OPNsense `config.xml` |
 | `lib/opnsense-import.py` | answers OPNsense's questions on the serial console at first boot |
 | `lib/vpn.md.in` | text of `vpn.md`, the guide for connecting |
-| `goad.conf` | the settings: `FW_*`, networks, VLANs, VPN port, `LAB_INTERNET` |
+| `goad.conf` | the settings: `FW_*`, networks, VLANs, VPN port, `LAB_INTERNET`, `LAB_INTERNET_INSTALLED` |
 | `/root/.goad-lab/secrets.env` | generated once: OPNsense password, WireGuard keys |
 
 `network` and `user` must run first: they create the bridges and the Proxmox pool the VM needs.
@@ -64,7 +64,7 @@ looks for.
 | Network cards | WAN, management, lab trunk, in this order | they become `vtnet0`, `vtnet1`, `vtnet2`, the names used in `config.xml` |
 | Serial port | a socket on Proxmox | the import script and `qm terminal` use it |
 | CD | the configuration | removed after the import |
-| Start with Proxmox | no | the lab is started by hand |
+| Start with Proxmox | yes, first (`LAB_ONBOOT`) | the servers need its DHCP, DNS and routing; it gets 60 seconds before them |
 
 ### 5. Import at first boot
 
@@ -137,7 +137,7 @@ OPNsense reads them from top to bottom and the first match decides. What no rule
 | Lab, Attack | allow DNS and ping to OPNsense |
 | Lab, Attack | allow each other and VPN clients |
 | Lab, Attack | block the rest of OPNsense and every private range |
-| Lab, Attack | allow the internet. The lab's rule is always there, switched off with `LAB_INTERNET=no`; `./install.sh internet yes\|no` switches it on the running OPNsense |
+| Lab, Attack | allow the internet. The lab's rule is always there: on only if `LAB_INTERNET` and `LAB_INTERNET_INSTALLED` are yes, and during install steps. `./install.sh internet yes\|no` switches it on the running OPNsense |
 
 The order matters: private ranges are blocked *before* the internet is allowed, so the lab cannot reach your home
 network. Proxmox blocks the same ranges a second time, in case OPNsense itself is taken over (see

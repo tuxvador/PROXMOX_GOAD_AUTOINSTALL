@@ -15,8 +15,10 @@
 | `over GOAD_RAM_MAX` | lower the `GOAD_RAM_*` sizes, or raise the limit if the host has the RAM |
 | GOAD stops during Ansible | common on small hosts. Run `./install.sh lab` again: it continues from GOAD's recorded status (servers created, or not) |
 | `GOAD stopped (instance ..., status ...)` | GOAD's own exit code is always 0, so `lab` reads the status GOAD saves in `workspace/<instance>/instance.json`. Run `lab` again to continue |
-| `the lab has no internet (LAB_INTERNET=no)` | `templates` and `lab` download through the lab network: `./install.sh internet yes`, then the step again |
-| After a Proxmox restart the servers run but nothing answers over the VPN | GOAD sets `onboot 1` on its servers, OPNsense has `onboot 0`: run `./install.sh start` |
+| `LAB_INTERNET=no: the lab has no internet during the install` | the global switch is off: set `LAB_INTERNET=yes` in `goad.local.conf`, then the step again |
+| `LAB_INTERNET=no forbids internet for the lab` | `internet yes` cannot override the global switch: change `LAB_INTERNET` first |
+| `the lab internet could not be set back` | OPNsense did not answer when an install step ended: `./install.sh internet` applies the settings |
+| After a Proxmox restart nothing answers over the VPN | OPNsense may not start with Proxmox (`LAB_ONBOOT=no`, or a lab installed before this setting): `./install.sh start`, and `./install.sh onboot` to fix it for the next restart |
 | `... already has a snapshot '...'` | choose another name, or `./install.sh snapshots delete <name>` |
 | `... has no snapshot '...'` | a server was added or rebuilt after the snapshot: `./install.sh snapshots` shows which ones have it |
 | A domain trust or a machine account breaks after a snapshot change by hand | revert all five servers together, with `./install.sh revert`, never one in Proxmox's web page |

@@ -25,7 +25,9 @@ home network ── vmbr0 ── Proxmox ── vmbr10 ── OPNsense ─┬─
 
 - Lab machines can reach each other, the attack network, VPN clients and the internet.
 - They cannot reach your home network, the Proxmox host or OPNsense's web page.
-- `./install.sh internet no` cuts their internet access, on the running OPNsense (`yes` gives it back).
+- `LAB_INTERNET` is the global internet switch; `LAB_INTERNET_INSTALLED` says whether it stays on once installed. The
+  install steps turn it on while they run. `./install.sh internet no|yes` changes the second one on the running OPNsense.
+- The lab starts with Proxmox, OPNsense first (`LAB_ONBOOT`).
 - `./install.sh start`, `stop`, `snapshot` and `revert` run the lab day to day ([docs/usage.md](docs/usage.md)).
 
 ## Requirements

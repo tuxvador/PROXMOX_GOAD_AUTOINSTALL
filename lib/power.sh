@@ -1,21 +1,10 @@
 #!/bin/bash
 # Start, stop and snapshot the lab.
-# Usage: power.sh start | stop | snapshot [name] | revert [name] [--yes] | snapshots [delete <name>]
+# Usage: power.sh start | stop | onboot | snapshot [name] | revert [name] [--yes] | snapshots [delete <name>]
 # The servers are the VMs of the pool that are not templates and not OPNsense. They are always snapshotted
 # and reverted together, while stopped: the three domains then stay consistent with each other.
 . "$(dirname "$0")/common.sh"
 
-# "id name" of each lab server, domain controllers first.
-servers() {
-    pvesh get "/pools/$POOL" --output-format json | python3 -c '
-import json, sys
-fw = int(sys.argv[1])
-rows = [(m.get("name", ""), m["vmid"]) for m in json.load(sys.stdin).get("members", [])
-        if m["type"] == "qemu" and not m.get("template") and m["vmid"] != fw]
-for name, vmid in sorted(rows, key=lambda r: (not r[0].upper().startswith("DC"), r[0])): print(vmid, name)' "$FW_VMID"
-}
-dcs()    { servers | awk 'toupper($2) ~ /^DC/'; }
-others() { servers | awk 'toupper($2) !~ /^DC/'; }
 running() { qm status "$1" 2>/dev/null | grep -q running; }
 
 # Start a group of servers and wait until Windows answers through the guest agent.
@@ -84,6 +73,8 @@ revert)
     while read -r id n; do running "$id" && qm stop "$id" </dev/null; qm rollback "$id" "$name" </dev/null >/dev/null; echo "    $n: back to '$name'"; done <<<"$list"
     start_lab
     say "Lab back to '$name'";;
+onboot)
+    say "Boot order"; boot_order;;
 snapshots)
     if [ "$sub" = delete ]; then
         servers | while read -r id n; do has_snap "$id" "$name" && { qm delsnapshot "$id" "$name" </dev/null; echo "    $n: '$name' deleted"; } || true; done
@@ -96,5 +87,5 @@ import json, sys, time
 s = [x for x in json.load(sys.stdin) if x["name"] != "current"]
 print(", ".join("%s (%s)" % (x["name"], time.strftime("%Y-%m-%d %H:%M", time.localtime(x["snaptime"]))) for x in sorted(s, key=lambda x: x["snaptime"])) or "none")'
     done;;
-*) die "usage: $0 start|stop|snapshot [name]|revert [name] [--yes]|snapshots [delete <name>]";;
+*) die "usage: $0 start|stop|onboot|snapshot [name]|revert [name] [--yes]|snapshots [delete <name>]";;
 esac

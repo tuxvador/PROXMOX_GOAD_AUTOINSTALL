@@ -20,7 +20,7 @@ install)
     # GOAD's exit code is always 0, even after a crash: judge by the status it records in the instance.
     # Running this step again continues an install that stopped.
     inst=$(instance); state=$(inst_status "$inst")
-    [ "$state" = installed ] || need_internet
+    [ "$state" = installed ] || internet_for_install
     case "$state" in
     installed)                say "The lab is already installed ($inst)";;
     "ready for provisioning") say "Servers exist: continue with GOAD's Ansible configuration ($inst). Several hours"
@@ -35,6 +35,7 @@ install)
     state=$(inst_status "$inst")
     [ "$state" = installed ] || die "GOAD stopped (instance ${inst:-not created}, status '${state:-none}'). Run './install.sh lab' again to continue"
     say "GOAD lab installed ($inst)"
+    say "Boot order"; boot_order
     "$ROOT/lib/lab.sh" swap;;
 swap)    # Windows page file as large as the RAM (by default Windows chooses the size itself)
     inv=$(on_prov bash -c 'ls -td /root/GOAD/workspace/*/inventory 2>/dev/null | head -1')

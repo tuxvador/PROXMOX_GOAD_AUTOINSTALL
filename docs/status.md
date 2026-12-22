@@ -28,8 +28,10 @@ Last test: 22 December 2026, Proxmox VE 9.3.1, OPNsense 26.7, 16 GB host, GOAD 7
 | `swap` after `lab` | each Windows server gets a page file equal to its RAM, then restarts |
 | `lab` stopped at GOAD's question | GOAD exits 0 anyway; `lab` now answers it and judges the result by the instance status |
 | The lab from a Linux computer over the VPN | the five servers answer; each domain's DNS names its controller; one user per domain logs in; a `north` user queries the `sevenkingdoms` controller through the trust |
-| `internet no` / `yes` | DC01 loses and gets back the internet (TCP to 1.1.1.1:443, HTTPS to github.com); the VPN still reaches the lab. A second run changes nothing; `templates` and `lab` refuse to run while it is off |
-| `LAB_INTERNET=no` in a new OPNsense configuration | the "Lab: internet" rule is written switched off, the attack network's stays on |
+| `internet no` / `yes` | DC01 loses and gets back the internet (TCP to 1.1.1.1:443, HTTPS to github.com); the VPN still reaches the lab. A second run changes nothing |
+| Internet during an install step | with `LAB_INTERNET_INSTALLED=no`, the step turns it on and turns it off again at its end, also when its process group is killed. With `LAB_INTERNET=no` it stays off, with a warning, and `internet yes` is refused (tested from a copy of the project) |
+| Start at boot | Proxmox's `startall`: OPNsense, 60 s later DC02, DC03, DC01 30 s apart, then SRV02 and SRV03; the container stays off |
+| `LAB_INTERNET=no` in a new OPNsense configuration | the "Lab: internet" rule is written switched off, the attack network's stays on. The `opnsense` step now writes it on only if `LAB_INTERNET` and `LAB_INTERNET_INSTALLED` are yes |
 | `snapshot` | the five servers shut down cleanly, are snapshotted, and start again: 1 min 45 s |
 | `revert` | a file written on DC01 after the snapshot is gone, logins in the three domains still work: 1 min 36 s. Without `--yes` and without an answer it cancels |
 | `stop` / `start` | stop: 44 s, 13 GB of RAM free afterwards; start: 1 min 45 s, logins work again, also through the trust. A second `stop` changes nothing |

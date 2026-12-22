@@ -42,9 +42,10 @@ For starting, stopping and snapshots, prefer the steps above: they also handle O
 ./install.sh stop     # the reverse, then the container: frees all the lab's RAM
 ```
 
-OPNsense and the container do not start with Proxmox. GOAD sets `onboot 1` on its five servers: after a host restart they
-start without OPNsense, so run `./install.sh start`. The container is only needed for install steps and GOAD's console:
-those steps start it themselves.
+With `LAB_ONBOOT=yes` (the default), the lab starts with Proxmox: OPNsense first, 60 seconds later the domain
+controllers, 30 seconds apart, then the other servers. Proxmox shuts them down in the reverse order. The `opnsense` and
+`lab` steps set this; `./install.sh onboot` sets it again after a change of `LAB_ONBOOT`. The container does not
+start with Proxmox: it is only needed for install steps and GOAD's console, which start it themselves.
 
 ## Snapshots
 
@@ -63,14 +64,24 @@ A snapshot uses little disk at first and grows as the servers change.
 
 ## Internet for the lab
 
+Two settings in `goad.conf` (change them in `goad.local.conf`):
+
+| Setting | Meaning |
+|---|---|
+| `LAB_INTERNET` | global. `no`: the lab servers never reach the internet, not even during the install. Only you change it |
+| `LAB_INTERNET_INSTALLED` | once the lab is installed, does the internet stay on? |
+
+`templates` and `lab` turn the lab's internet on while they run (if `LAB_INTERNET=yes`), then put it back as the
+settings say, also after a failure or Ctrl-C. The rest of the time the lab has the internet only if both are `yes`.
+
 ```bash
-./install.sh internet no     # the lab servers can no longer reach the internet
-./install.sh internet yes
+./install.sh internet no     # LAB_INTERNET_INSTALLED=no: the installed lab loses the internet
+./install.sh internet yes    # refused if LAB_INTERNET=no
+./install.sh internet        # apply the settings again
 ```
 
-It changes the rule "Lab: internet" on the running OPNsense, ends the connections already open, and writes the choice
-to `goad.local.conf`. The attack network keeps its internet access. `templates` and `lab` refuse to run while it is
-off.
+It changes the rule "Lab: internet" on the running OPNsense, ends the connections already open, and writes
+`LAB_INTERNET_INSTALLED` to `goad.local.conf`. The attack network keeps its internet access.
 
 ## Secrets, in `/root/.goad-lab` on Proxmox
 

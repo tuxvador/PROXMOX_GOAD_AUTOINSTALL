@@ -18,7 +18,7 @@ DHCP gives `.100` to `.200` in the lab and attack networks. The GOAD servers hav
 
 | From | Lab | Attack | VPN | Management | Internet | Home network, Proxmox |
 |---|---|---|---|---|---|---|
-| Lab | yes | yes | yes | no | if `LAB_INTERNET=yes` | **no** |
+| Lab | yes | yes | yes | no | during installs; afterwards if `LAB_INTERNET` and `LAB_INTERNET_INSTALLED` | **no** |
 | Attack | yes | yes | yes | no | yes | **no** |
 | VPN | yes | yes | - | yes | no | no |
 | Management | yes | yes | yes | yes | yes | container to Proxmox port 8006 only |

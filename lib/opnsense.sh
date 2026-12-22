@@ -48,7 +48,7 @@ if vm_exists "$FW_VMID"; then
     ours "$FW_VMID" || die "VM $FW_VMID exists and is not part of the lab: change FW_VMID"
     say "OPNsense VM $FW_VMID already exists, not created again (./install.sh destroy removes it)"
     qm status "$FW_VMID" | grep -q running || qm start "$FW_VMID"
-    wait_for 180 "SSH on OPNsense" on_fw true; add_swap; "$ROOT/lib/internet.sh"; vpn_files; say "How to connect: $ROOT/vpn.md"; exit 0
+    wait_for 180 "SSH on OPNsense" on_fw true; add_swap; "$ROOT/lib/internet.sh"; say "Boot order"; boot_order; vpn_files; say "How to connect: $ROOT/vpn.md"; exit 0
 fi
 ct_exists "$FW_VMID" && die "container $FW_VMID exists: change FW_VMID"
 
@@ -65,7 +65,7 @@ work=$(mktemp -d "$STATE/work.XXXX"); iso="$ISO_DIR/goad-fw-config.iso"
 trap 'rm -rf "$work" "$iso"' EXIT          # it holds keys and the password hash
 mkdir "$work/conf"
 ( set -a; . "$ROOT/goad.conf"; [ ! -f "$ROOT/goad.local.conf" ] || . "$ROOT/goad.local.conf"; . "$STATE/secrets.env"
-  SSH_PUBKEY=$(cat "$STATE/id_ed25519.pub"); python3 "$ROOT/lib/opnsense-config.py" ) > "$work/conf/config.xml"
+  SSH_PUBKEY=$(cat "$STATE/id_ed25519.pub"); LAB_INTERNET=$(lab_internet); python3 "$ROOT/lib/opnsense-config.py" ) > "$work/conf/config.xml"
 python3 -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$work/conf/config.xml"
 genisoimage -quiet -r -J -V GOADCONF -o "$iso" "$work/conf/.." 2>/dev/null; chmod 600 "$iso"
 
@@ -85,6 +85,7 @@ ssh-keygen -q -R "$MGMT_NET.2" -f "$STATE/known_hosts" >/dev/null 2>&1 || true
 wait_for 120 "SSH on OPNsense" on_fw true
 on_fw opnsense-version
 add_swap
+say "Boot order"; boot_order
 
 vpn_files
 say "OPNsense is ready. How to connect: $ROOT/vpn.md   Web page: https://$MGMT_NET.2 (root, password in $STATE/secrets.env)"

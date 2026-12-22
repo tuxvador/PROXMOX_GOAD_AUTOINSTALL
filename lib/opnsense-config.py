@@ -41,7 +41,8 @@ for iface, name, internet in (("opt1", "Lab", env["LAB_INTERNET"] == "yes"), ("o
     rule(iface, "block", iface, "(self)", f"{name}: nothing else on OPNsense")
     for net in PRIVATE:
         rule(iface, "block", iface, net, f"{name}: no other private network")
-    # Always written, switched off with LAB_INTERNET=no: ./install.sh internet turns it on and off later.
+    # Always written; off unless LAB_INTERNET and LAB_INTERNET_INSTALLED are yes (lib/opnsense.sh passes the result).
+    # The install steps and ./install.sh internet switch it later.
     rule(iface, "pass", iface, "any", f"{name}: internet", enabled=internet)
 
 

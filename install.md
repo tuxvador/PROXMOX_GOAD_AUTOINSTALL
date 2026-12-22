@@ -61,7 +61,8 @@ Other commands:
 | `snapshot [name]` | stops the five servers, snapshots them together, and starts them again if they were running. Default name `clean`. Refuses a name already taken |
 | `revert [name]` | puts the five servers back to a snapshot (default `clean`) and starts the lab. Asks first: everything since is lost |
 | `snapshots [delete <name>]` | lists each server's snapshots, or deletes one on all of them |
-| `internet yes\|no` | switches the lab servers' internet on the running OPNsense, and records it in `goad.local.conf`. Without an argument it applies `LAB_INTERNET` |
+| `onboot` | applies `LAB_ONBOOT`: Proxmox starts OPNsense, then the domain controllers, then the other servers at boot, and stops them in reverse. `opnsense` and `lab` do it too |
+| `internet yes\|no` | sets `LAB_INTERNET_INSTALLED` (internet once installed) in `goad.local.conf` and applies it on the running OPNsense. `yes` is refused if `LAB_INTERNET=no`. Without an argument it applies the settings |
 | `shell` | GOAD's console. From another computer: `ssh -t root@<proxmox> .../install.sh shell` |
 | `vpn` | prints the VPN profile of your computer. It holds a private key |
 | `destroy` | removes everything the installer created, after asking. See [Remove the lab](#remove-the-lab) |
@@ -121,7 +122,7 @@ Every step can be run again. What it does then:
 |---|---|
 | `network` | rewrites its files and rules with the current settings |
 | `user` | updates the role and resets the user's password to the one in `secrets.env` |
-| `opnsense` | leaves the existing VM alone: starts it if needed, checks the swap, applies `LAB_INTERNET`, writes the VPN profile and `vpn.md` again. To apply new OPNsense settings, remove the VM first ([docs/opnsense.md](docs/opnsense.md#change-something)) |
+| `opnsense` | leaves the existing VM alone: starts it if needed, checks the swap, applies the internet settings and the boot order, writes the VPN profile and `vpn.md` again. To apply new OPNsense settings, remove the VM first ([docs/opnsense.md](docs/opnsense.md#change-something)) |
 | `provisioner` | installs what is missing or of another version, and writes GOAD's settings again (server sizes, template IDs) |
 | `templates` | skips a template that already exists. Downloads finished files only once and continues unfinished ones |
 | `lab` | continues from GOAD's recorded status: creates the servers if they are missing, runs the Ansible configuration if it did not finish. On an installed lab it only sets the page files again |

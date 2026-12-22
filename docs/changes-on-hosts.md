@@ -15,8 +15,10 @@
 | `templates` | two VM templates | yes |
 | `templates` | Windows, VirtIO and scripts ISOs | no |
 | `lab` | five VMs | yes |
+| `opnsense`, `lab`, `onboot` | the guests' "start at boot" and start order (`LAB_ONBOOT`) | yes, with the guests |
 | `snapshot` | snapshots of the five VMs (on their own disks) | yes, with the VMs |
-| `internet yes\|no` | the line `LAB_INTERNET=` in `goad.local.conf`, in the project folder | no: delete the file or the line |
+| `internet yes\|no` | the line `LAB_INTERNET_INSTALLED=` in `goad.local.conf`, in the project folder (never `LAB_INTERNET`) | no: delete the line |
+| `templates`, `lab` | the rule "Lab: internet" on for the step, then back to the settings | yes |
 
 `/etc/network/interfaces`, other guests and other firewall rules are not modified. The lab's chains are placed first in
 `INPUT`, `FORWARD`, but only match the lab's bridges and the VPN port.

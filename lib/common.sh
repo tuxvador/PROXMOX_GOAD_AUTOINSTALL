@@ -40,8 +40,37 @@ prov_up() {
     say "Start the provisioning container $PROV_VMID"; pct start "$PROV_VMID"
     wait_for 60 "the container" on_prov true
 }
-# GOAD's installs download from the internet through the lab network.
-need_internet() { [ "$LAB_INTERNET" = yes ] || die "the lab has no internet (LAB_INTERNET=no): run './install.sh internet yes' first"; }
+# The lab's internet outside the install steps: on only if LAB_INTERNET (global) and LAB_INTERNET_INSTALLED are yes.
+lab_internet() { [ "$LAB_INTERNET" = yes ] && [ "$LAB_INTERNET_INSTALLED" = yes ] && echo yes || echo no; }
+# GOAD's installs download through the lab network: the step turns the internet on (if LAB_INTERNET=yes), and puts
+# back lab_internet when it ends, also after a failure or Ctrl-C.
+internet_for_install() {
+    "$ROOT/lib/internet.sh" --install
+    trap '"$ROOT/lib/internet.sh" || echo "[!] the lab internet could not be set back: run ./install.sh internet" >&2' EXIT
+    trap 'exit 130' INT TERM HUP
+}
+
+# "id name" of each lab server, domain controllers first.
+servers() {
+    pvesh get "/pools/$POOL" --output-format json | python3 -c '
+import json, sys
+fw = int(sys.argv[1])
+rows = [(m.get("name", ""), m["vmid"]) for m in json.load(sys.stdin).get("members", [])
+        if m["type"] == "qemu" and not m.get("template") and m["vmid"] != fw]
+for name, vmid in sorted(rows, key=lambda r: (not r[0].upper().startswith("DC"), r[0])): print(vmid, name)' "$FW_VMID"
+}
+dcs()    { servers | awk 'toupper($2) ~ /^DC/'; }
+others() { servers | awk 'toupper($2) !~ /^DC/'; }
+
+# What Proxmox starts at boot (LAB_ONBOOT): OPNsense, then the domain controllers, then the other servers.
+# Proxmox stops them in the reverse order. The container stays off: the install steps start it.
+boot_order() {
+    local on=0 id n; [ "$LAB_ONBOOT" = yes ] && on=1
+    qm set "$FW_VMID" --onboot $on --startup order=1,up=60 >/dev/null
+    dcs    | while read -r id n; do [ -z "$id" ] || qm set "$id" --onboot $on --startup order=2,up=30 >/dev/null; done
+    others | while read -r id n; do [ -z "$id" ] || qm set "$id" --onboot $on --startup order=3 >/dev/null; done
+    echo "    start with Proxmox: $LAB_ONBOOT (OPNsense, then the domain controllers, then the other servers)"
+}
 
 wait_for() {   # wait_for <seconds> <what> <command...>
     local t=$1 what=$2; shift 2

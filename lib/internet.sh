@@ -1,18 +1,23 @@
 #!/bin/bash
-# Internet access of the lab servers, on the running OPNsense. Usage: internet.sh [yes|no]
-# With yes or no, the choice is also written to goad.local.conf, so a later './install.sh opnsense' keeps it.
-# Without an argument, LAB_INTERNET from the settings is applied. The attack network keeps its internet access.
+# Internet access of the lab servers, on the running OPNsense. Usage: internet.sh [yes|no|--install]
+#   yes|no     sets LAB_INTERNET_INSTALLED (internet once installed) in goad.local.conf, and applies it
+#   (nothing)  applies the settings: on only if LAB_INTERNET and LAB_INTERNET_INSTALLED are yes
+#   --install  on for an install step if LAB_INTERNET=yes, not recorded (templates and lab, then set back)
+# LAB_INTERNET=no forbids it everywhere. The attack network keeps its internet access.
 . "$(dirname "$0")/common.sh"
-want=${1:-$LAB_INTERNET}
-case "$want" in yes|no) ;; *) die "usage: ./install.sh internet [yes|no]";; esac
+case "${1:-}" in
+"")        want=$(lab_internet);;
+--install) want=$LAB_INTERNET
+           [ "$want" = yes ] || echo "[!] LAB_INTERNET=no: the lab has no internet during the install, GOAD's downloads will fail" >&2;;
+yes|no)    want=$1
+           [ "$want" = no ] || [ "$LAB_INTERNET" = yes ] || die "LAB_INTERNET=no forbids internet for the lab: change it in goad.local.conf first"
+           f="$ROOT/goad.local.conf"; touch "$f"
+           if grep -q '^LAB_INTERNET_INSTALLED=' "$f"; then sed -i "s/^LAB_INTERNET_INSTALLED=.*/LAB_INTERNET_INSTALLED=$want/" "$f"
+           else echo "LAB_INTERNET_INSTALLED=$want      # set by ./install.sh internet" >> "$f"; fi;;
+*)         die "usage: ./install.sh internet [yes|no]";;
+esac
 
-if [ -n "${1:-}" ]; then
-    f="$ROOT/goad.local.conf"; touch "$f"
-    if grep -q '^LAB_INTERNET=' "$f"; then sed -i "s/^LAB_INTERNET=.*/LAB_INTERNET=$want/" "$f"
-    else echo "LAB_INTERNET=$want                # set by ./install.sh internet" >> "$f"; fi
-fi
-
-say "Internet for the lab servers: $want"
+say "Internet for the lab servers: $want$([ "${1:-}" = --install ] && echo ', for this install step' || true)"
 on_fw sh -s "$([ "$want" = yes ] && echo 1 || echo 0)" "$LAB_NET.0/24" <<'FW'
 set -e
 cat > /tmp/goad-internet.php <<'PHP'
@@ -35,4 +40,3 @@ configctl filter reload >/dev/null
 # Connections the lab opened before stay open in the state table: end them.
 [ "$1" = 1 ] || pfctl -k "$2" >/dev/null 2>&1 || true
 FW
-[ "$want" = yes ] || say "Install steps (templates, lab) need it: run './install.sh internet yes' before them"

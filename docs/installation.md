@@ -43,4 +43,4 @@ connection does not stop it.
 ### 7. Afterwards
 1. Take a snapshot: `./install.sh snapshot` (named "clean").
 2. Stop the container: `pct stop 901`. The steps that need it start it again.
-3. Cut the lab's internet if you want: `./install.sh internet no`.
+3. Cut the lab's internet if you want: `./install.sh internet no` (`LAB_INTERNET_INSTALLED=no`).

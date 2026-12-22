@@ -1,6 +1,6 @@
 # Status
 
-Last test: 21 December 2026, Proxmox VE 9.3.1, OPNsense 26.7, 16 GB host, GOAD 74af01e.
+Last test: 22 December 2026, Proxmox VE 9.3.1, OPNsense 26.7, 16 GB host, GOAD 74af01e.
 
 ## Tested
 
@@ -23,13 +23,13 @@ Last test: 21 December 2026, Proxmox VE 9.3.1, OPNsense 26.7, 16 GB host, GOAD 7
 | `--background` and `status` | the step goes on as a service; `status` shows progress, the end and failures. A second step is refused while one runs |
 | Every download address in `goad.conf` | answers (21 December 2026) |
 | `vpn.md` | written by `opnsense` with the lab's addresses; the profile works from a Linux computer |
+| `lab` | Terraform (`bpg/proxmox` 0.65) creates the five servers on Proxmox 9.3; GOAD's Ansible ends with 0 failed tasks. 1 h 38 min in all, the container at 512 MB |
+| Memory during `lab` | at worst 762 MB of host RAM available and 27 MB of host swap used; no process killed |
+| `swap` after `lab` | each Windows server gets a page file equal to its RAM, then restarts |
+| `lab` stopped at GOAD's question | GOAD exits 0 anyway; `lab` now answers it and judges the result by the instance status |
 
 ## Not tested yet
 
 | What | Why it matters |
 |---|---|
-| Creating the five servers with Terraform | GOAD uses an older Terraform provider (`bpg/proxmox` 0.65), not checked against Proxmox 9.3 |
-| GOAD's Ansible configuration with these small sizes | servers with 2 GB may be too slow and make steps time out |
-| Ansible with 512 MB in the container | may need more RAM while it configures five servers |
-| The Windows page files (`swap` step) | needs the servers |
 | `LAB_INTERNET=no` | only the rule generation exists |

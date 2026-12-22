@@ -13,7 +13,8 @@
 | `... is left from a failed ... build` | a VM kept by `PACKER_ON_ERROR=abort`: `qm destroy <id>`, then run `templates` again |
 | `Windows templates missing` | run `./install.sh templates` before `lab` |
 | `over GOAD_RAM_MAX` | lower the `GOAD_RAM_*` sizes, or raise the limit if the host has the RAM |
-| GOAD stops during Ansible | common on small hosts. `./install.sh shell`, `use <instance>`, `provision_lab` |
+| GOAD stops during Ansible | common on small hosts. Run `./install.sh lab` again: it continues from GOAD's recorded status (servers created, or not) |
+| `GOAD stopped (instance ..., status ...)` | GOAD's own exit code is always 0, so `lab` reads the status GOAD saves in `workspace/<instance>/instance.json`. Run `lab` again to continue |
 | A Windows server is very slow | check `free -m` on Proxmox. Stop the container after the install and give its RAM to SRV02 |
 | VPN connects but nothing answers | ping `192.168.10.1`, not `10.99.0.1`. Check that your computer has no other route to the same networks |
 | Windows evaluation expired | the ISOs are 180-day evaluations: rebuild the lab, or run `slmgr /rearm` on the server |

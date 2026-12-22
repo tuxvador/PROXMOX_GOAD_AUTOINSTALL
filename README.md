@@ -45,11 +45,13 @@ nano goad.conf            # or put your changes in goad.local.conf
 ./install.sh lab          # the five servers (long)
 ```
 
+**[install.md](install.md)** explains every step and option of `install.sh`.
+
 Add `--background` to a long step to keep it running after you log out, and follow it with `./install.sh status`.
 
 Every step can be run again. `./install.sh` alone lists all steps.
 
-If the lab step stops, run `./install.sh shell`, select the instance with `use`, then `provision_lab`.
+If the lab step stops, run it again: it continues where GOAD stopped.
 
 ## Attack from your own machine
 

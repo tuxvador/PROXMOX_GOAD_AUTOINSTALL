@@ -7,13 +7,32 @@ goad() {
     pct exec "$PROV_VMID" -- env HOME=/root LANG=C.UTF-8 LC_ALL=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin TERM="${TERM:-xterm}" TF_VAR_pm_password="$PVE_PASSWORD" \
         TF_CLI_ARGS_apply=-auto-approve bash -c 'cd /root/GOAD && ./goad.sh "$@"' goad "$@"
 }
+# The GOAD instance of this lab, if one was created, and its status.
+instance() { on_prov bash -c 'for f in /root/GOAD/workspace/*/instance.json; do [ -f "$f" ] || continue
+    python3 -c "import json,sys; d=json.load(open(sys.argv[1])); print(d[\"id\"]) if d.get(\"lab\")==\"GOAD\" and d.get(\"provider\")==\"proxmox\" else None" "$f"; done' | head -1; }
+inst_status() { [ -n "$1" ] || return 0; on_prov python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("status",""))' "/root/GOAD/workspace/$1/instance.json"; }
 case "${1:-install}" in
 check)   goad -t check -l GOAD -p proxmox -ip "$LAB_NET";;
 shell)   goad -l GOAD -p proxmox -ip "$LAB_NET";;
 install)
     on_prov grep -qE '^winserver20(16|19)_x64 = 0$' /root/.goad/goad.ini && die "Windows templates missing: run './install.sh templates' first"
-    say "GOAD install: several hours. If it stops, './install.sh shell' then 'provision_lab' continues it"
-    goad -t install -l GOAD -p proxmox -ip "$LAB_NET"
+    # GOAD's exit code is always 0, even after a crash: judge by the status it records in the instance.
+    # Running this step again continues an install that stopped.
+    inst=$(instance); state=$(inst_status "$inst")
+    case "$state" in
+    installed)                say "The lab is already installed ($inst)";;
+    "ready for provisioning") say "Servers exist: continue with GOAD's Ansible configuration ($inst). Several hours"
+                              goad -t install -i "$inst" -a yes;;
+    "not provided")           say "Continue the install of $inst. Several hours"
+                              goad -t install -i "$inst";;
+    "")                       say "GOAD install: the five servers, then Active Directory. Several hours"
+                              printf 'y\n' | goad -t install -l GOAD -p proxmox -ip "$LAB_NET"   # answers "Create lab with these settings?"
+                              inst=$(instance);;
+    *)                        die "GOAD instance $inst is in an unknown state: '$state'";;
+    esac
+    state=$(inst_status "$inst")
+    [ "$state" = installed ] || die "GOAD stopped (instance ${inst:-not created}, status '${state:-none}'). Run './install.sh lab' again to continue"
+    say "GOAD lab installed ($inst)"
     "$ROOT/lib/lab.sh" swap;;
 swap)    # Windows page file as large as the RAM (by default Windows chooses the size itself)
     inv=$(on_prov bash -c 'ls -td /root/GOAD/workspace/*/inventory 2>/dev/null | head -1')

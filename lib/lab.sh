@@ -35,7 +35,7 @@ install)
     state=$(inst_status "$inst")
     [ "$state" = installed ] || die "GOAD stopped (instance ${inst:-not created}, status '${state:-none}'). Run './install.sh lab' again to continue"
     say "GOAD lab installed ($inst)"
-    say "Boot order"; boot_order
+    say "Tags and boot order"; tag_lab; boot_order
     "$ROOT/lib/lab.sh" swap;;
 swap)    # Windows page file as large as the RAM (by default Windows chooses the size itself)
     inv=$(on_prov bash -c 'ls -td /root/GOAD/workspace/*/inventory 2>/dev/null | head -1')

@@ -1,7 +1,7 @@
 # Downloads
 
 Everything the installer fetches, where the address is set, and how to replace it. All addresses the scripts use
-directly are in `goad.conf`; put your own in `goad.local.conf`. They were all checked on 21 December 2026.
+directly are in `goad.conf`: change them there. They were all checked on 21 December 2026.
 
 Total: about 14 GB, nearly all of it Windows. Windows and drivers stay in Proxmox's ISO folder (`ISO_DIR`), so a
 rebuilt lab does not download them again.
@@ -53,7 +53,7 @@ Microsoft moves its evaluation ISOs from time to time.
    **ISO, 64-bit, English (United States)**. Other languages do not match GOAD's answer files.
 2. Test it on Proxmox: `curl -sIL "<address>" | grep -iE '^HTTP|^content-length'` must end with `200` and a size of
    several GB.
-3. Put it in `goad.local.conf`, for example `WIN2016_URL=https://...`
+3. Put it in `goad.conf`, for example `WIN2016_URL=https://...`
 4. Run the step again. A download that was cut off continues where it stopped. If the address changed, delete the
    unfinished `*.part` file in `ISO_DIR` first.
 

@@ -58,7 +58,6 @@ IN
 
 say "GOAD settings"
 pct push "$PROV_VMID" "$ROOT/goad.conf" /root/goad.conf
-[ ! -f "$ROOT/goad.local.conf" ] || pct push "$PROV_VMID" "$ROOT/goad.local.conf" /root/goad.local.conf
 on_prov mkdir -p /root/lib; pct push "$PROV_VMID" "$ROOT/lib/goad-ram.sh" /root/lib/goad-ram.sh --perms 755
 on_prov git -C /root/GOAD checkout -q -- ad/GOAD/providers/proxmox/windows.tf
 on_prov /root/lib/goad-ram.sh /root/GOAD

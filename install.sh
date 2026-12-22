@@ -21,7 +21,7 @@ Usage: ./install.sh <step> [--background]
   revert [name]       put the five servers back to a snapshot (asks first; --yes to skip)
   snapshots [delete <name>]   list the snapshots, or delete one
   internet [yes|no]   internet once installed (LAB_INTERNET_INSTALLED), on the running OPNsense
-  onboot       apply LAB_ONBOOT: start OPNsense, then the servers, with Proxmox (done by opnsense and lab)
+  onboot       tags of the lab guests, and LAB_ONBOOT: start OPNsense, then the servers, with Proxmox (done by lab)
   vpn          print the WireGuard profile for your attack machine
   destroy      remove everything the installer created
 

@@ -61,3 +61,4 @@ for v in json.load(sys.stdin):
 done
 [ "${CHECK_ONLY:-no}" = no ] || { say "Packer files are valid, nothing was built"; exit 0; }
 "$ROOT/lib/provisioner.sh"      # writes the new template IDs into GOAD's settings
+say "Tags"; tag_lab

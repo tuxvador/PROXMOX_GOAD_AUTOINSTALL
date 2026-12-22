@@ -2,7 +2,6 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/goad.conf"
-[ ! -f "$ROOT/goad.local.conf" ] || . "$ROOT/goad.local.conf"
 STATE=/root/.goad-lab
 LOG_DIR=$STATE/logs
 BG_UNIT=goad-install             # service that runs a step started with --background
@@ -14,7 +13,7 @@ die()  { printf '[!] %s\n' "$*" >&2; exit 1; }
 LAB_INTERNET_INSTALLED=${LAB_INTERNET_INSTALLED:-$LAB_INTERNET}     # empty: the same as LAB_INTERNET
 case "$LAB_INTERNET/$LAB_INTERNET_INSTALLED" in
 yes/yes|yes/no|no/no) ;;
-no/yes) die "LAB_INTERNET_INSTALLED=yes is not possible with LAB_INTERNET=no (the global switch): change one of them in goad.local.conf";;
+no/yes) die "LAB_INTERNET_INSTALLED=yes is not possible with LAB_INTERNET=no (the global switch): change one of them in goad.conf";;
 *)      die "LAB_INTERNET and LAB_INTERNET_INSTALLED must be yes or no (now '$LAB_INTERNET' and '$LAB_INTERNET_INSTALLED')";;
 esac
 
@@ -68,6 +67,25 @@ for name, vmid in sorted(rows, key=lambda r: (not r[0].upper().startswith("DC"),
 }
 dcs()    { servers | awk 'toupper($2) ~ /^DC/'; }
 others() { servers | awk 'toupper($2) !~ /^DC/'; }
+
+# Tags of the lab's guests: goad-lab on all, plus their role. Packer and Terraform create the templates and servers
+# without tags. Replaces the guest's tags.
+tag_lab() {
+    local id n
+    qm set "$FW_VMID" --tags "goad-lab;goad-firewall" >/dev/null
+    pct set "$PROV_VMID" --tags "goad-lab;goad-provisioning" >/dev/null
+    templates | while read -r id n; do [ -z "$id" ] || qm set "$id" --tags "goad-lab;goad-template" >/dev/null; done
+    dcs       | while read -r id n; do [ -z "$id" ] || qm set "$id" --tags "goad-lab;goad-dc" >/dev/null; done
+    others    | while read -r id n; do [ -z "$id" ] || qm set "$id" --tags "goad-lab;goad-server" >/dev/null; done
+    echo "    tags: goad-lab, and goad-firewall, goad-provisioning, goad-template, goad-dc or goad-server"
+}
+# "id name" of the Windows templates in the pool.
+templates() {
+    pvesh get "/pools/$POOL" --output-format json | python3 -c '
+import json, sys
+for m in json.load(sys.stdin).get("members", []):
+    if m["type"] == "qemu" and m.get("template"): print(m["vmid"], m.get("name", ""))'
+}
 
 # What Proxmox starts at boot (LAB_ONBOOT): OPNsense, then the domain controllers, then the other servers.
 # Proxmox stops them in the reverse order. The container stays off: the install steps start it.

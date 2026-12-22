@@ -47,6 +47,12 @@ controllers, 30 seconds apart, then the other servers. Proxmox shuts them down i
 `lab` steps set this; `./install.sh onboot` sets it again after a change of `LAB_ONBOOT`. The container does not
 start with Proxmox: it is only needed for install steps and GOAD's console, which start it themselves.
 
+## Tags
+
+Every guest of the lab has the tag `goad-lab`, plus one for its role: `goad-firewall`, `goad-provisioning`,
+`goad-template`, `goad-dc` or `goad-server`. In Proxmox's web page, filter the tree by tag. `templates` and `lab`
+set them; `./install.sh onboot` sets them again.
+
 ## Snapshots
 
 ```bash
@@ -64,7 +70,7 @@ A snapshot uses little disk at first and grows as the servers change.
 
 ## Internet for the lab
 
-Two settings in `goad.conf` (change them in `goad.local.conf`):
+Two settings in `goad.conf`:
 
 | Setting | Meaning |
 |---|---|
@@ -81,7 +87,7 @@ settings say, also after a failure or Ctrl-C. The rest of the time the lab has t
 ```
 
 It changes the rule "Lab: internet" on the running OPNsense, ends the connections already open, and writes
-`LAB_INTERNET_INSTALLED` to `goad.local.conf`. The attack network keeps its internet access.
+`LAB_INTERNET_INSTALLED` in `goad.conf`. The attack network keeps its internet access.
 
 ## Secrets, in `/root/.goad-lab` on Proxmox
 

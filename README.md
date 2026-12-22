@@ -43,7 +43,7 @@ home network ── vmbr0 ── Proxmox ── vmbr10 ── OPNsense ─┬─
 ```bash
 git clone https://github.com/tuxvador/PROXMOX_GOAD_AUTOINSTALL.git
 cd PROXMOX_GOAD_AUTOINSTALL
-nano goad.conf            # or put your changes in goad.local.conf
+nano goad.conf            # the only settings file
 ./install.sh base         # network, user, OPNsense, container
 ./install.sh templates    # Windows Server 2019 and 2016 (long)
 ./install.sh lab          # the five servers (long)

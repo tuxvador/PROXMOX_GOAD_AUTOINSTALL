@@ -24,7 +24,7 @@ Run it **as root on the Proxmox host**, from the project folder:
 ```bash
 git clone https://github.com/tuxvador/PROXMOX_GOAD_AUTOINSTALL.git
 cd PROXMOX_GOAD_AUTOINSTALL
-nano goad.local.conf                    # optional: your own settings, see "Settings"
+nano goad.conf                          # optional: change the settings, see "Settings"
 ./install.sh base                       # network, Proxmox user, OPNsense, container: about 10 minutes
 ./install.sh templates --background     # Windows templates: download, then about 25 minutes
 ./install.sh status                     # repeat until it says "finished"
@@ -61,8 +61,8 @@ Other commands:
 | `snapshot [name]` | stops the five servers, snapshots them together, and starts them again if they were running. Default name `clean`. Refuses a name already taken |
 | `revert [name]` | puts the five servers back to a snapshot (default `clean`) and starts the lab. Asks first: everything since is lost |
 | `snapshots [delete <name>]` | lists each server's snapshots, or deletes one on all of them |
-| `onboot` | applies `LAB_ONBOOT`: Proxmox starts OPNsense, then the domain controllers, then the other servers at boot, and stops them in reverse. `opnsense` and `lab` do it too |
-| `internet yes\|no` | sets `LAB_INTERNET_INSTALLED` (internet once installed) in `goad.local.conf` and applies it on the running OPNsense. `yes` is refused if `LAB_INTERNET=no`. Without an argument it applies the settings |
+| `onboot` | tags every lab guest (`goad-lab`, plus `goad-firewall`, `goad-provisioning`, `goad-template`, `goad-dc` or `goad-server`), then applies `LAB_ONBOOT`: Proxmox starts OPNsense, then the domain controllers, then the other servers at boot, and stops them in reverse. `lab` does both, `templates` the tags, `opnsense` the boot order |
+| `internet yes\|no` | sets `LAB_INTERNET_INSTALLED` (internet once installed) in `goad.conf` and applies it on the running OPNsense. `yes` is refused if `LAB_INTERNET=no`. Without an argument it applies the settings |
 | `shell` | GOAD's console. From another computer: `ssh -t root@<proxmox> .../install.sh shell` |
 | `vpn` | prints the VPN profile of your computer. It holds a private key |
 | `destroy` | removes everything the installer created, after asking. See [Remove the lab](#remove-the-lab) |
@@ -146,11 +146,11 @@ Details, and how each change is undone: [docs/changes-on-hosts.md](docs/changes-
 
 ## Settings
 
-`install.sh` reads `goad.conf`, then `goad.local.conf` if it exists. Put your changes in `goad.local.conf`: git ignores
-it, so updates of the project do not overwrite them.
+`install.sh` reads its settings from `goad.conf` only: change the values there. `git pull` keeps your changes, or
+stops and asks you to commit them if the same lines changed upstream.
 
 ```bash
-# goad.local.conf: example for a 32 GB host
+# in goad.conf: example for a 32 GB host
 GOAD_RAM_DC01=3096
 GOAD_RAM_DC02=3096
 GOAD_RAM_DC03=3096

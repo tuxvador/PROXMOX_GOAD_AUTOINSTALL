@@ -1,6 +1,6 @@
 #!/bin/bash
 # Internet access of the lab servers, on the running OPNsense. Usage: internet.sh [yes|no|--install]
-#   yes|no     sets LAB_INTERNET_INSTALLED (internet once installed) in goad.local.conf, and applies it
+#   yes|no     sets LAB_INTERNET_INSTALLED (internet once installed) in goad.conf, and applies it
 #   (nothing)  applies the settings: on only if LAB_INTERNET and LAB_INTERNET_INSTALLED are yes
 #   --install  on for an install step if LAB_INTERNET=yes, not recorded (templates and lab, then set back)
 # LAB_INTERNET=no forbids it everywhere. The attack network keeps its internet access.
@@ -10,10 +10,11 @@ case "${1:-}" in
 --install) want=$LAB_INTERNET
            [ "$want" = yes ] || echo "[!] LAB_INTERNET=no: the lab has no internet during the install, GOAD's downloads will fail" >&2;;
 yes|no)    want=$1
-           [ "$want" = no ] || [ "$LAB_INTERNET" = yes ] || die "LAB_INTERNET=no forbids internet for the lab: change it in goad.local.conf first"
-           f="$ROOT/goad.local.conf"; touch "$f"
-           if grep -q '^LAB_INTERNET_INSTALLED=' "$f"; then sed -i "s/^LAB_INTERNET_INSTALLED=.*/LAB_INTERNET_INSTALLED=$want/" "$f"
-           else echo "LAB_INTERNET_INSTALLED=$want      # set by ./install.sh internet" >> "$f"; fi;;
+           [ "$want" = no ] || [ "$LAB_INTERNET" = yes ] || die "LAB_INTERNET=no forbids internet for the lab: change it in goad.conf first"
+           # The value is changed in goad.conf, its comment kept.
+           grep -q '^LAB_INTERNET_INSTALLED=' "$ROOT/goad.conf" || die "no LAB_INTERNET_INSTALLED= line in goad.conf"
+           sed -i -E "s/^LAB_INTERNET_INSTALLED=[^[:space:]#]*/LAB_INTERNET_INSTALLED=$want/" "$ROOT/goad.conf"
+           echo "    LAB_INTERNET_INSTALLED=$want in goad.conf";;
 *)         die "usage: ./install.sh internet [yes|no]";;
 esac
 

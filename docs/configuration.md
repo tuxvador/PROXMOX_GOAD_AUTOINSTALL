@@ -1,6 +1,6 @@
 # Configuration
 
-All settings are in `goad.conf`. Put your changes in `goad.local.conf`: it is read afterwards and ignored by git.
+All settings are in `goad.conf`, the only settings file: change the values there.
 
 | Setting | Meaning | Applied by |
 |---|---|---|
@@ -26,7 +26,7 @@ All settings are in `goad.conf`. Put your changes in `goad.local.conf`: it is re
 ## Sizes for a 32 GB host
 
 ```bash
-# goad.local.conf
+# in goad.conf
 FW_RAM=3072
 PROV_RAM=1024
 GOAD_RAM_DC01=3096

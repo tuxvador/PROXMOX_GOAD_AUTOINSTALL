@@ -169,7 +169,7 @@ To see the configuration without building anything, run this on Proxmox from the
 **secret keys**:
 
 ```bash
-( set -a; . ./goad.conf; [ ! -f goad.local.conf ] || . ./goad.local.conf; . /root/.goad-lab/secrets.env
+( set -a; . ./goad.conf; . /root/.goad-lab/secrets.env
   SSH_PUBKEY=$(cat /root/.goad-lab/id_ed25519.pub); python3 lib/opnsense-config.py )
 ```
 

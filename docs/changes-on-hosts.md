@@ -16,8 +16,9 @@
 | `templates` | Windows, VirtIO and scripts ISOs | no |
 | `lab` | five VMs | yes |
 | `opnsense`, `lab`, `onboot` | the guests' "start at boot" and start order (`LAB_ONBOOT`) | yes, with the guests |
+| `templates`, `lab`, `onboot` | the guests' tags: `goad-lab` and a role tag (Packer and Terraform create them without tags) | yes, with the guests |
 | `snapshot` | snapshots of the five VMs (on their own disks) | yes, with the VMs |
-| `internet yes\|no` | the line `LAB_INTERNET_INSTALLED=` in `goad.local.conf`, in the project folder (never `LAB_INTERNET`) | no: delete the line |
+| `internet yes\|no` | the value of `LAB_INTERNET_INSTALLED=` in `goad.conf` (never `LAB_INTERNET`, no new file) | no: set it back |
 | `templates`, `lab` | the rule "Lab: internet" on for the step, then back to the settings | yes |
 
 `/etc/network/interfaces`, other guests and other firewall rules are not modified. The lab's chains are placed first in

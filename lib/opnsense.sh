@@ -65,7 +65,7 @@ work=$(mktemp -d "$STATE/work.XXXX"); iso="$ISO_DIR/goad-fw-config.iso"
 trap 'rm -rf "$work" "$iso"' EXIT          # it holds keys and the password hash
 mkdir "$work/conf"
 li=$(lab_internet)      # before the settings are read again below
-( set -a; . "$ROOT/goad.conf"; [ ! -f "$ROOT/goad.local.conf" ] || . "$ROOT/goad.local.conf"; . "$STATE/secrets.env"
+( set -a; . "$ROOT/goad.conf"; . "$STATE/secrets.env"
   SSH_PUBKEY=$(cat "$STATE/id_ed25519.pub"); LAB_INTERNET=$li; python3 "$ROOT/lib/opnsense-config.py" ) > "$work/conf/config.xml"
 python3 -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$work/conf/config.xml"
 genisoimage -quiet -r -J -V GOADCONF -o "$iso" "$work/conf/.." 2>/dev/null; chmod 600 "$iso"

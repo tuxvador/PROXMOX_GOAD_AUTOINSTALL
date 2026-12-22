@@ -74,7 +74,7 @@ revert)
     start_lab
     say "Lab back to '$name'";;
 onboot)
-    say "Boot order"; boot_order;;
+    say "Tags and boot order"; tag_lab; boot_order;;
 snapshots)
     if [ "$sub" = delete ]; then
         servers | while read -r id n; do has_snap "$id" "$name" && { qm delsnapshot "$id" "$name" </dev/null; echo "    $n: '$name' deleted"; } || true; done

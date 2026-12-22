@@ -16,6 +16,7 @@
 | GOAD stops during Ansible | common on small hosts. Run `./install.sh lab` again: it continues from GOAD's recorded status (servers created, or not) |
 | `GOAD stopped (instance ..., status ...)` | GOAD's own exit code is always 0, so `lab` reads the status GOAD saves in `workspace/<instance>/instance.json`. Run `lab` again to continue |
 | `LAB_INTERNET=no: the lab has no internet during the install` | the global switch is off: set `LAB_INTERNET=yes` in `goad.local.conf`, then the step again |
+| `LAB_INTERNET_INSTALLED=yes is not possible with LAB_INTERNET=no` | the two settings disagree: set `LAB_INTERNET_INSTALLED=no` (or empty), or `LAB_INTERNET=yes`, in `goad.local.conf` |
 | `LAB_INTERNET=no forbids internet for the lab` | `internet yes` cannot override the global switch: change `LAB_INTERNET` first |
 | `the lab internet could not be set back` | OPNsense did not answer when an install step ended: `./install.sh internet` applies the settings |
 | After a Proxmox restart nothing answers over the VPN | OPNsense may not start with Proxmox (`LAB_ONBOOT=no`, or a lab installed before this setting): `./install.sh start`, and `./install.sh onboot` to fix it for the next restart |

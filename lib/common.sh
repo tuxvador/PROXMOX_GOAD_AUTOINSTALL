@@ -11,6 +11,13 @@ NODE="$(hostname)"
 say()  { printf '\n[+] %s\n' "$*"; }
 die()  { printf '[!] %s\n' "$*" >&2; exit 1; }
 
+LAB_INTERNET_INSTALLED=${LAB_INTERNET_INSTALLED:-$LAB_INTERNET}     # empty: the same as LAB_INTERNET
+case "$LAB_INTERNET/$LAB_INTERNET_INSTALLED" in
+yes/yes|yes/no|no/no) ;;
+no/yes) die "LAB_INTERNET_INSTALLED=yes is not possible with LAB_INTERNET=no (the global switch): change one of them in goad.local.conf";;
+*)      die "LAB_INTERNET and LAB_INTERNET_INSTALLED must be yes or no (now '$LAB_INTERNET' and '$LAB_INTERNET_INSTALLED')";;
+esac
+
 [ "$(id -u)" = 0 ] && command -v pveversion >/dev/null || die "run this as root on the Proxmox host"
 
 # Secrets are generated once and kept, so every step can be run again.
@@ -41,7 +48,7 @@ prov_up() {
     wait_for 60 "the container" on_prov true
 }
 # The lab's internet outside the install steps: on only if LAB_INTERNET (global) and LAB_INTERNET_INSTALLED are yes.
-lab_internet() { [ "$LAB_INTERNET" = yes ] && [ "$LAB_INTERNET_INSTALLED" = yes ] && echo yes || echo no; }
+lab_internet() { echo "$LAB_INTERNET_INSTALLED"; }     # the check above makes it no whenever LAB_INTERNET=no
 # GOAD's installs download through the lab network: the step turns the internet on (if LAB_INTERNET=yes), and puts
 # back lab_internet when it ends, also after a failure or Ctrl-C.
 internet_for_install() {

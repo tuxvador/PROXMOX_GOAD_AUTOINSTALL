@@ -69,10 +69,10 @@ Two settings in `goad.conf` (change them in `goad.local.conf`):
 | Setting | Meaning |
 |---|---|
 | `LAB_INTERNET` | global. `no`: the lab servers never reach the internet, not even during the install. Only you change it |
-| `LAB_INTERNET_INSTALLED` | once the lab is installed, does the internet stay on? |
+| `LAB_INTERNET_INSTALLED` | once the lab is installed, does the internet stay on? Empty (the default): the same as `LAB_INTERNET`. It cannot be `yes` when `LAB_INTERNET=no`: every step then stops with an error |
 
 `templates` and `lab` turn the lab's internet on while they run (if `LAB_INTERNET=yes`), then put it back as the
-settings say, also after a failure or Ctrl-C. The rest of the time the lab has the internet only if both are `yes`.
+settings say, also after a failure or Ctrl-C. The rest of the time the lab has the internet if `LAB_INTERNET_INSTALLED=yes`.
 
 ```bash
 ./install.sh internet no     # LAB_INTERNET_INSTALLED=no: the installed lab loses the internet

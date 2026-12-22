@@ -13,7 +13,8 @@ the previous run kept as `<step>.log.old`.
 ## Connect
 
 Follow `vpn.md` in the project folder on Proxmox. It is written by the `opnsense` step with your lab's own addresses, so
-it is not in the repository. `./install.sh vpn` prints the VPN profile.
+it is not in the repository. `./install.sh vpn` prints the VPN profile. How the VPN is built:
+[architecture.md](architecture.md#vpn).
 
 ## Servers
 

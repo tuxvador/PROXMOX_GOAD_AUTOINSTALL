@@ -3,7 +3,7 @@
 | Page | Content |
 |---|---|
 | [../install.md](../install.md) | `install.sh`: every step and option, running steps again, logs, failures |
-| [architecture.md](architecture.md) | networks, guests, traffic rules, memory and swap |
+| [architecture.md](architecture.md) | networks, traffic rules, the VPN, guests, memory and swap |
 | [installation.md](installation.md) | every install step, what it does, how to check it |
 | [configuration.md](configuration.md) | every setting of `goad.conf`, 16 GB and 32 GB sizes |
 | [downloads.md](downloads.md) | every download, its address and setting, replacing a dead link |

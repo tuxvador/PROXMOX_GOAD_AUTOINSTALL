@@ -32,6 +32,29 @@ Two independent barriers protect the home network:
 2. **Proxmox** (`/usr/local/sbin/goad-lab-firewall`) drops private ranges, IPv6 and access to itself on the lab's
    bridges, even if OPNsense is misconfigured or compromised.
 
+## VPN
+
+WireGuard runs on OPNsense. Proxmox forwards it, so your computer only needs to reach Proxmox's home address.
+
+```
+your computer --UDP 51821--> Proxmox (home address) --DNAT--> OPNsense WAN 10.0.0.2 --> WireGuard "goad" 10.99.0.1
+                                                                                     --> lab, attack, management
+```
+
+| Part | Set by | What it does |
+|---|---|---|
+| Keys | `secrets()` in `lib/common.sh` | `wg genkey` makes two key pairs once: OPNsense's (`FW_WG_*`) and your computer's (`VPN_WG_*`), in `secrets.env` |
+| Forwarding | `lib/network.sh` (chains `GOAD_DNAT`, `GOAD_FWD`) | UDP `VPN_PORT` arriving at Proxmox's home address goes to OPNsense's WAN |
+| Server | `lib/opnsense-config.py` (`<wireguard>`) | instance `goad` on `VPN_PORT`, address `VPN_NET.1/24`, one client at `VPN_NET.2/32` |
+| Rules | `lib/opnsense-config.py` | WAN lets `VPN_PORT` in; the VPN may reach the lab, attack and management networks; the lab and attack networks may answer it |
+| Your profile | `vpn_files()` in `lib/opnsense.sh` | `/root/.goad-lab/goad-vpn.conf` (mode 600): your key, address `.2`, endpoint Proxmox:`VPN_PORT`, keepalive 25 s |
+| Guide | `lib/vpn.md.in` | `vpn.md` in the project folder, with this lab's addresses, no keys |
+
+The profile routes only `VPN_NET.1`, the lab, the attack network and management through the tunnel: the internet and
+your home network go the normal way. It sets no DNS server. Every `./install.sh opnsense` writes the profile and `vpn.md`
+again with the same keys, so an installed profile stays valid. `vpn.md` explains how to connect, add a second computer
+and change the keys.
+
 ## Guests
 
 | Guest | ID | Cores | RAM | Swap |

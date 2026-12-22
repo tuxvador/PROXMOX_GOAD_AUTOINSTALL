@@ -76,16 +76,41 @@ reverse shells need. **While you are connected, vulnerable machines can reach yo
 
 ### Use names instead of addresses
 
-The VPN does not change your computer's DNS. Active Directory tools often need names, so add them to `/etc/hosts` (on
-Windows, `C:\Windows\System32\drivers\etc\hosts`):
+The VPN sets no DNS server: a `DNS =` line in WireGuard would send all your computer's lookups to the lab, and nothing
+would resolve while the lab is off. So your computer keeps asking your home DNS, which does not know the lab's domains.
+Addresses work without names (`nxc smb @LAB_NET@.10 ...`), but Kerberos (`-k`), certipy and bloodhound need the
+servers' names. Add them to `/etc/hosts` once:
 
+```bash
+sudo tee -a /etc/hosts >/dev/null <<'E'
+# GOAD lab (over the VPN)
+@LAB_NET@.10  kingslanding.sevenkingdoms.local  kingslanding  sevenkingdoms.local
+@LAB_NET@.11  winterfell.north.sevenkingdoms.local  winterfell  north.sevenkingdoms.local
+@LAB_NET@.12  meereen.essos.local  meereen  essos.local
+@LAB_NET@.22  castelblack.north.sevenkingdoms.local  castelblack
+@LAB_NET@.23  braavos.essos.local  braavos
+E
 ```
-@LAB_NET@.10  kingslanding.sevenkingdoms.local sevenkingdoms.local kingslanding
-@LAB_NET@.11  winterfell.north.sevenkingdoms.local north.sevenkingdoms.local winterfell
-@LAB_NET@.12  meereen.essos.local essos.local meereen
-@LAB_NET@.22  castelblack.north.sevenkingdoms.local castelblack
-@LAB_NET@.23  braavos.essos.local braavos
-```
+
+On Windows, add the same lines (without `sudo tee` and `E`) to `C:\Windows\System32\drivers\etc\hosts`, in Notepad
+run as administrator. On macOS, the `sudo tee` command works as is.
+
+- Full names (`kingslanding.sevenkingdoms.local`) are what Kerberos needs.
+- Short names (`winterfell`) save typing.
+- Domain names (`essos.local`) point each domain at its controller, for tools given only `-d essos.local`.
+
+Check with the VPN up: `ping -c1 kingslanding.sevenkingdoms.local` must answer from `@LAB_NET@.10`.
+
+Other ways, if you prefer:
+
+- NetExec can write the lines from the servers themselves:
+  `nxc smb @LAB_NET@.0/24 --generate-hosts-file /tmp/goad-hosts`, then append `/tmp/goad-hosts` to `/etc/hosts`.
+- Give the tool the DNS server instead: `-dns-ip @LAB_NET@.10`, `--dns-server`, `-ns`, depending on the tool.
+- Split DNS sends only the lab's domains to the controllers: with `systemd-resolved`,
+  `sudo resolvectl dns goad @LAB_NET@.10 @LAB_NET@.12` and
+  `sudo resolvectl domain goad '~sevenkingdoms.local' '~essos.local'` after each `wg-quick up goad`.
+
+Remove the lines when you delete the lab.
 
 ## A second computer
 

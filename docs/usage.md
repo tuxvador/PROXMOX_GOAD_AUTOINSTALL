@@ -16,6 +16,26 @@ Follow `vpn.md` in the project folder on Proxmox. It is written by the `opnsense
 it is not in the repository. `./install.sh vpn` prints the VPN profile. How the VPN is built:
 [architecture.md](architecture.md#vpn).
 
+### Names
+
+The VPN sets no DNS, so your computer does not know the lab's names. Addresses are enough for most tools, but Kerberos
+(`-k`), certipy and bloodhound need names. Add them once to `/etc/hosts` on your computer:
+
+```bash
+sudo tee -a /etc/hosts >/dev/null <<'E'
+# GOAD lab (over the VPN)
+192.168.10.10  kingslanding.sevenkingdoms.local  kingslanding  sevenkingdoms.local
+192.168.10.11  winterfell.north.sevenkingdoms.local  winterfell  north.sevenkingdoms.local
+192.168.10.12  meereen.essos.local  meereen  essos.local
+192.168.10.22  castelblack.north.sevenkingdoms.local  castelblack
+192.168.10.23  braavos.essos.local  braavos
+E
+```
+
+These are the default addresses (`LAB_NET` in `goad.conf`); `vpn.md` has them with yours. Check with
+`ping -c1 kingslanding.sevenkingdoms.local`. Why there is no DNS in the profile, Windows, and other ways (NetExec's
+`--generate-hosts-file`, split DNS): `vpn.md`, section "Use names instead of addresses".
+
 ## Servers
 
 | Name | Address | Domain |

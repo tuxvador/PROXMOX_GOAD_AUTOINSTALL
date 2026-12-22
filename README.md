@@ -74,6 +74,10 @@ and kept, so the profile stays valid when OPNsense is set up again.
 The VPN listens on the Proxmox host's home address only. Do not forward its port on your router.
 How it is built: [docs/architecture.md](docs/architecture.md#vpn).
 
+The VPN sets no DNS server, so your computer does not know names like `kingslanding.sevenkingdoms.local`. Kerberos
+tools need them: add the lab's servers to `/etc/hosts` once, as shown in
+[docs/usage.md](docs/usage.md#names) and `vpn.md`.
+
 ## Day to day
 
 ```bash

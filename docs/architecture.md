@@ -51,7 +51,7 @@ your computer --UDP 51821--> Proxmox (home address) --DNAT--> OPNsense WAN 10.0.
 | Guide | `lib/vpn.md.in` | `vpn.md` in the project folder, with this lab's addresses, no keys |
 
 The profile routes only `VPN_NET.1`, the lab, the attack network and management through the tunnel: the internet and
-your home network go the normal way. It sets no DNS server. Every `./install.sh opnsense` writes the profile and `vpn.md`
+your home network go the normal way. It sets no DNS server (a `DNS =` line would send all your lookups to the lab): add the lab's names to your hosts file, see [usage.md](usage.md#names). Every `./install.sh opnsense` writes the profile and `vpn.md`
 again with the same keys, so an installed profile stays valid. `vpn.md` explains how to connect, add a second computer
 and change the keys.
 
